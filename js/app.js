@@ -8,7 +8,7 @@
 
   const STORAGE_KEYS = {
     CART: 'eng_gear_cart_v3',
-    ORDERS: 'eng_gear_orders_v4',
+    ORDERS: 'eng_gear_orders_v5',
     THEME: 'eng_gear_theme_v1',
     LANG: 'eng_gear_lang_v1'
   };
@@ -16,23 +16,10 @@
   const ALLOWED_SLIP_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
   const MAX_SLIP_BYTES = 5 * 1024 * 1024;
 
-  const PICKUP_SLOTS = [
-    {
-      id: 'slot1',
-      th: 'รอบที่ 1: 15–17 ก.ค. 2569 (09.00–16.30 น. อาคารศรีวิศววิทยา ชั้น 3)',
-      en: 'Round 1: 15–17 Jul 2026 (09:00–16:30, Sriwitsawawittaya Bldg, 3F)'
-    },
-    {
-      id: 'slot2',
-      th: 'รอบที่ 2: 18–19 ก.ค. 2569 (09.00–16.30 น. อาคารศรีวิศววิทยา ชั้น 3)',
-      en: 'Round 2: 18–19 Jul 2026 (09:00–16:30, Sriwitsawawittaya Bldg, 3F)'
-    },
-    {
-      id: 'slot3',
-      th: 'รับในสัปดาห์เปิดภาคเรียนที่ 1/2569 (อาคารศรีวิศววิทยา ชั้น 3)',
-      en: 'Opening Week of Semester 1/2569 (Sriwitsawawittaya Bldg, 3F)'
-    }
-  ];
+  const PICKUP_NOTICE = {
+    th: 'คณะจะได้แจ้งให้ทราบเมื่อสินค้าพร้อมสำหรับส่งมอบ (อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์)',
+    en: 'The Faculty will notify you once items are ready for handover (Sriwitsawawittaya Bldg, 3F)'
+  };
 
   function detectInitialTheme() {
     const saved = loadStorage(STORAGE_KEYS.THEME, null);
@@ -198,7 +185,6 @@
       state.lang === 'en' ? 'Krungthai Bank:' : 'ธนาคารกรุงไทย:';
 
     populateMajorSelect();
-    populatePickupSlots();
     renderCatalog();
     renderFaq();
     updateCartUI();
@@ -643,19 +629,6 @@
     if (prevVal) select.value = prevVal;
   }
 
-  function populatePickupSlots() {
-    const select = document.getElementById('pickupSlot');
-    const prevVal = select.value;
-    select.innerHTML = '';
-    PICKUP_SLOTS.forEach((slot) => {
-      const opt = document.createElement('option');
-      opt.value = slot.id;
-      opt.textContent = state.lang === 'en' ? slot.en : slot.th;
-      select.appendChild(opt);
-    });
-    if (prevVal) select.value = prevVal;
-  }
-
   function getMajorLabel(majorIdOrText) {
     const m = ENGINEERING_MAJORS.find((mj) => mj.id === majorIdOrText || mj.th === majorIdOrText);
     if (!m) return majorIdOrText;
@@ -663,9 +636,10 @@
   }
 
   function getPickupSlotLabel(slotIdOrText) {
-    const s = PICKUP_SLOTS.find((sl) => sl.id === slotIdOrText || sl.th === slotIdOrText);
-    if (!s) return slotIdOrText;
-    return state.lang === 'en' ? s.en : s.th;
+    if (!slotIdOrText || ['notify', 'slot1', 'slot2', 'slot3'].includes(slotIdOrText)) {
+      return state.lang === 'en' ? PICKUP_NOTICE.en : PICKUP_NOTICE.th;
+    }
+    return slotIdOrText;
   }
 
   // ---------- Step 1 -> Step 2 Pre-Confirmation & Slip Verification ----------
@@ -689,7 +663,6 @@
     const studentPhone = document.getElementById('studentPhone').value.trim();
     const studentContact = document.getElementById('studentContact').value.trim();
     const deliveryMethod = document.querySelector('input[name="deliveryMethod"]:checked').value;
-    const pickupSlot = document.getElementById('pickupSlot').value;
     const shippingAddress = document.getElementById('shippingAddress').value.trim();
 
     if (!studentName || !studentId || !studentYear || !studentMajor || !studentPhone) {
@@ -729,7 +702,7 @@
       studentPhone,
       studentContact,
       deliveryMethod,
-      pickupSlot: deliveryMethod === 'pickup' ? pickupSlot : shippingAddress
+      pickupSlot: deliveryMethod === 'pickup' ? 'notify' : shippingAddress
     };
 
     renderPreConfirmSummary();
@@ -981,7 +954,7 @@
     confirmBtn.textContent = state.lang === 'en' ? 'Saving reservation...' : 'กำลังบันทึกข้อมูลสั่งจอง...';
 
     const randomNum = Math.floor(1000 + Math.random() * 9000);
-    const orderId = `ENG-2569-${randomNum}`;
+    const orderId = `ENG-2570-${randomNum}`;
     const now = new Date();
     const timestamp = `${now.toLocaleDateString('th-TH')} ${now.toTimeString().slice(0, 5)}`;
 
@@ -1686,7 +1659,7 @@
         <div class="admin-section-header">
           <div>
             <h4 style="color:var(--secondary);">${isEn ? '2. Pickup Verification & System Deduction' : '2. ตรวจสอบรหัสสั่งจองเพื่อขอเบิกของและตัดระบบ'}</h4>
-            <p style="font-size:0.8rem;color:var(--text-muted);">${isEn ? 'Enter Booking ID (e.g. ENG-2569-0101) or Student ID presented by the student to verify items and deduct.' : 'กรอกรหัสสั่งจอง (เช่น ENG-2569-0101) หรือรหัสนักศึกษาที่ผู้มารับยื่นเพื่อตรวจสอบรายการและกดตัดระบบ'}</p>
+            <p style="font-size:0.8rem;color:var(--text-muted);">${isEn ? 'Enter Booking ID (e.g. ENG-2570-0101) or Student ID presented by the student to verify items and deduct.' : 'กรอกรหัสสั่งจอง (เช่น ENG-2570-0101) หรือรหัสนักศึกษาที่ผู้มารับยื่นเพื่อตรวจสอบรายการและกดตัดระบบ'}</p>
           </div>
         </div>
         <form id="adminPickupForm" class="track-search-bar" style="margin-bottom:12px;">

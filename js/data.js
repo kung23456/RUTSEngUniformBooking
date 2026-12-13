@@ -287,21 +287,21 @@ const FAQ_DATA = [
   {
     qTh: 'หลังยืนยันการโอนเงินและได้รับใบสั่งจองแล้ว จะรับสินค้าได้อย่างไร?',
     qEn: 'How do I receive my items after payment confirmation and order slip issuance?',
-    aTh: 'แจ้งนำรหัสสั่งจอง (เช่น ENG-2569-XXXX) หรือแคปรูปใบสั่งจองจากระบบ มารับสินค้าที่ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ ตามกำหนดการ หรือตรวจสอบสถานะการจัดเตรียมได้ในเมนู "ติดตามสถานะ"',
-    aEn: 'Present your Booking ID (e.g., ENG-2569-XXXX) or a screenshot of your order slip from the system to pick up your items at Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering on schedule, or check preparation status in the "Track Order" menu.'
+    aTh: 'แจ้งนำรหัสสั่งจอง (เช่น ENG-2570-XXXX) หรือแคปรูปใบสั่งจองจากระบบ มารับสินค้าที่ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ ตามกำหนดการ (คณะจะได้แจ้งให้ทราบเมื่อสินค้าพร้อมสำหรับส่งมอบ) หรือตรวจสอบสถานะการจัดเตรียมได้ในเมนู "ติดตามสถานะ"',
+    aEn: 'Present your Booking ID (e.g., ENG-2570-XXXX) or a screenshot of your order slip from the system to pick up your items at Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering (the Faculty will notify you when items are ready for handover), or check preparation status in the "Track Order" menu.'
   }
 ];
 
 const INITIAL_SAMPLE_ORDERS = [
   {
-    orderId: 'ENG-2569-0101',
+    orderId: 'ENG-2570-0101',
     studentId: '6901045123',
     studentName: 'นายธนกฤต วิศวกรดี',
     year: 'ปี 1',
     major: 'CPE',
     phone: '089-123-4567',
     deliveryMethod: 'pickup',
-    pickupSlot: 'slot1',
+    pickupSlot: 'notify',
     transferAmount: 1140,
     transferDatetime: '2026-12-08T10:12',
     transferRef: 'KTB4591',
@@ -351,14 +351,14 @@ const INITIAL_SAMPLE_ORDERS = [
     ]
   },
   {
-    orderId: 'ENG-2569-0102',
+    orderId: 'ENG-2570-0102',
     studentId: '6901088999',
     studentName: 'นางสาวณัฐธิดา เกียร์ทอง',
     year: 'ปี 1',
     major: 'CE',
     phone: '081-987-6543',
     deliveryMethod: 'pickup',
-    pickupSlot: 'slot1',
+    pickupSlot: 'notify',
     transferAmount: 780,
     transferDatetime: '2026-12-10T14:35',
     transferRef: 'KTB8820',

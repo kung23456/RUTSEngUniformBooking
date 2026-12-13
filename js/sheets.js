@@ -93,6 +93,13 @@
     return requestWithTimeout(`${url}${sep}action=inventory`, { method: 'GET' });
   }
 
+  async function fetchActivityLogs() {
+    const url = getAppsScriptUrl();
+    if (!isConfigured()) return { ok: false, skipped: true };
+    const sep = url.includes('?') ? '&' : '?';
+    return requestWithTimeout(`${url}${sep}action=activityLogs`, { method: 'GET' });
+  }
+
   async function postAction(payload) {
     const url = getAppsScriptUrl();
     if (!isConfigured()) return { ok: false, skipped: true };
@@ -113,8 +120,24 @@
     checkSlipHash,
     fetchChatLogs,
     fetchInventory,
+    fetchActivityLogs,
     saveInventory: (items) => postAction({ action: 'saveInventory', items }),
     logChat: (entry) => postAction({ action: 'logChat', entry }),
+    logActivities: (entries, keepalive = false) => {
+      const url = getAppsScriptUrl();
+      if (!isConfigured() || !Array.isArray(entries) || entries.length === 0) {
+        return Promise.resolve({ ok: false, skipped: true });
+      }
+      if (keepalive) {
+        return fetch(url, {
+          method: 'POST',
+          keepalive: true,
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'logActivities', entries })
+        }).catch(() => ({ ok: false }));
+      }
+      return postAction({ action: 'logActivities', entries });
+    },
     createOrder: (order) => postAction({ action: 'createOrder', order }),
     updateStatus: (orderId, statusStep) => postAction({ action: 'updateStatus', orderId, statusStep }),
     deductPickup: (orderId, pickedUpAt, pickedUpBy) =>

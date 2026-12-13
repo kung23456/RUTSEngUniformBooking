@@ -570,6 +570,11 @@
     const result = resolveBotAnswer(trimmed);
     appendMessage('bot', result.lines, !result.inScope);
     recordChatInteraction(trimmed, result, source);
+    window.EngActivityLog?.log?.(
+      'chatbot_query',
+      'chatbot',
+      `ถาม Chatbot (${source}): "${trimmed.slice(0, 60)}" -> [${result.matchedIntent || (result.inScope ? 'matched' : 'out-of-scope')}]`
+    );
   }
 
   function toggleChatWindow(forceState) {
@@ -584,6 +589,11 @@
     if (chatState.isOpen) {
       document.getElementById('chatbotInput')?.focus();
     }
+    window.EngActivityLog?.log?.(
+      'chatbot_toggle',
+      'chatbot',
+      chatState.isOpen ? 'เปิดหน้าต่าง Chatbot' : 'ปิดหน้าต่าง Chatbot'
+    );
   }
 
   function initChatbot() {
@@ -598,6 +608,7 @@
       const currentCopy = getCopy();
       chatState.messages = [{ sender: 'bot', lines: [currentCopy.welcome], showChips: false }];
       renderMessages();
+      window.EngActivityLog?.log?.('chatbot_clear', 'chatbot', 'ล้างหน้าต่างสนทนา Chatbot');
     });
 
     document.getElementById('chatbotForm')?.addEventListener('submit', (e) => {

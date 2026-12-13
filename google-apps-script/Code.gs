@@ -88,6 +88,16 @@ const SHEET_SCHEMA = {
     'restockNeeded',
     'alertStatus',
     'updatedAt'
+  ],
+  ActivityLogs: [
+    'logId',
+    'timestamp',
+    'sessionId',
+    'event',
+    'category',
+    'detail',
+    'lang',
+    'theme'
   ]
 };
 
@@ -409,6 +419,35 @@ function rebuildInventorySheet(ss, overrideItems) {
   }
 }
 
+function readActivityLogs(ss) {
+  const sheet = ss.getSheetByName('ActivityLogs');
+  if (!sheet || sheet.getLastRow() <= 1) return [];
+
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0];
+  const idx = {};
+  headers.forEach(function (h, i) {
+    idx[h] = i;
+  });
+
+  const logs = [];
+  for (let r = 1; r < values.length; r++) {
+    const row = values[r];
+    if (!row[idx.logId]) continue;
+    logs.push({
+      logId: String(row[idx.logId] || ''),
+      timestamp: String(row[idx.timestamp] || ''),
+      sessionId: String(row[idx.sessionId] || ''),
+      event: String(row[idx.event] || ''),
+      category: String(row[idx.category] || ''),
+      detail: String(row[idx.detail] || ''),
+      lang: String(row[idx.lang] || 'th'),
+      theme: String(row[idx.theme] || 'light')
+    });
+  }
+  return logs.reverse();
+}
+
 function doGet(e) {
   try {
     const setup = setupSheetsIfNeeded();
@@ -430,6 +469,10 @@ function doGet(e) {
 
     if (action === 'inventory') {
       return jsonResponse({ ok: true, stockMap: readInventoryMap(ss) });
+    }
+
+    if (action === 'activityLogs') {
+      return jsonResponse({ ok: true, activityLogs: readActivityLogs(ss) });
     }
 
     const orders = readAllOrders(ss);
@@ -587,6 +630,29 @@ function doPost(e) {
         c.source || 'typed'
       ]);
       return jsonResponse({ ok: true, logId: c.logId });
+    }
+
+    if (action === 'logActivities') {
+      const entries = body.entries;
+      if (!Array.isArray(entries) || entries.length === 0) {
+        return jsonResponse({ ok: false, error: 'Missing activity log entries' });
+      }
+      const actSheet = ss.getSheetByName('ActivityLogs');
+      const rows = entries.slice(0, 100).map(function (a) {
+        return [
+          a.logId || 'ACT-' + new Date().getTime(),
+          a.timestamp || '',
+          a.sessionId || '',
+          a.event || '',
+          a.category || '',
+          String(a.detail || '').slice(0, 5000),
+          a.lang || 'th',
+          a.theme || 'light'
+        ];
+      });
+      const startRow = actSheet.getLastRow() + 1;
+      actSheet.getRange(startRow, 1, rows.length, SHEET_SCHEMA.ActivityLogs.length).setValues(rows);
+      return jsonResponse({ ok: true, count: rows.length });
     }
 
     if (action === 'updateStatus' || action === 'deductPickup') {

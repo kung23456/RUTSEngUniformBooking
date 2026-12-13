@@ -52,8 +52,17 @@
     lastTrackedOrder: null,
     adminAuthenticated: false,
     adminFilter: 'all',
-    adminSelectedOrderId: null
+    adminSelectedOrderId: null,
+    activityFilter: 'all'
   };
+
+  let productSearchLogTimer = null;
+
+  function logActivity(event, category, detail, immediate = false) {
+    if (window.EngActivityLog && typeof window.EngActivityLog.log === 'function') {
+      window.EngActivityLog.log(event, category, detail, immediate);
+    }
+  }
 
   // ---------- Storage & Utility Helpers ----------
   function loadStorage(key, fallback) {
@@ -148,6 +157,7 @@
     state.theme = state.theme === 'dark' ? 'light' : 'dark';
     saveStorage(STORAGE_KEYS.THEME, state.theme);
     applyTheme();
+    logActivity('theme_change', 'ui', `สลับธีมเป็น: ${state.theme}`);
     showToast(
       state.theme === 'dark'
         ? state.lang === 'en'
@@ -219,6 +229,7 @@
     state.lang = state.lang === 'th' ? 'en' : 'th';
     saveStorage(STORAGE_KEYS.LANG, state.lang);
     applyLanguage();
+    logActivity('language_change', 'ui', `เปลี่ยนภาษาเป็น: ${state.lang.toUpperCase()}`);
     showToast(state.lang === 'en' ? 'Switched to English' : 'เปลี่ยนเป็นภาษาไทยแล้ว');
   }
 
@@ -316,6 +327,7 @@
 
     renderProductModalBody();
     openOverlay('productModal');
+    logActivity('product_view', 'catalog', `เปิดดูสินค้า ${product.code}: ${product.nameTh}`);
   }
 
   function renderSizePills(sizes, sizePricing) {
@@ -434,6 +446,7 @@
     body.querySelectorAll('[data-modal-size]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.modalOptions.size = btn.getAttribute('data-modal-size');
+        logActivity('variant_select', 'catalog', `เลือกไซส์ ${state.selectedProduct?.code || ''}: ${state.modalOptions.size}`);
         renderProductModalBody();
       });
     });
@@ -441,6 +454,7 @@
     body.querySelectorAll('[data-modal-option-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.modalOptions.optionId = btn.getAttribute('data-modal-option-id');
+        logActivity('variant_select', 'catalog', `เลือกตัวเลือก ${state.selectedProduct?.code || ''}: ${state.modalOptions.optionId}`);
         renderProductModalBody();
       });
     });
@@ -449,12 +463,14 @@
     if (majorSelect) {
       majorSelect.addEventListener('change', (e) => {
         state.modalOptions.majorId = e.target.value;
+        logActivity('major_select', 'catalog', `เลือกสาขาในสินค้า ${state.selectedProduct?.code || ''}: ${state.modalOptions.majorId}`);
       });
     }
 
     document.getElementById('modalQtyMinus').addEventListener('click', () => {
       if (state.modalOptions.qty > 1) {
         state.modalOptions.qty -= 1;
+        logActivity('qty_change', 'catalog', `ปรับจำนวน ${state.selectedProduct?.code || ''} เป็น ${state.modalOptions.qty}`);
         renderProductModalBody();
       }
     });
@@ -462,6 +478,7 @@
     document.getElementById('modalQtyPlus').addEventListener('click', () => {
       if (state.modalOptions.qty < 20) {
         state.modalOptions.qty += 1;
+        logActivity('qty_change', 'catalog', `ปรับจำนวน ${state.selectedProduct?.code || ''} เป็น ${state.modalOptions.qty}`);
         renderProductModalBody();
       }
     });
@@ -525,6 +542,11 @@
     }
 
     saveStorage(STORAGE_KEYS.CART, state.cart);
+    logActivity(
+      'cart_add',
+      'cart',
+      `เพิ่ม ${product.code} (${opt.size || opt.optionId || 'standard'}) x${opt.qty} [${unitPrice * opt.qty} บาท]`
+    );
     resetSlipVerification();
     updateCartUI();
     closeAllOverlays();
@@ -709,6 +731,11 @@
     };
 
     renderPreConfirmSummary();
+    logActivity(
+      'checkout_step1_submit',
+      'order',
+      `สรุปข้อมูลผู้จอง ${studentId} (${deliveryMethod === 'pickup' ? 'รับที่คณะ' : 'ส่งพัสดุ'})`
+    );
     document.getElementById('checkoutForm').classList.add('hidden');
     document.getElementById('paymentVerifyPanel').classList.remove('hidden');
     document.getElementById('paymentVerifyPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -960,6 +987,11 @@
           </div>
         `;
         previewBox.classList.remove('hidden');
+        logActivity(
+          'slip_upload',
+          'payment',
+          `แนบสลิป ${file.name} (${img.naturalWidth}x${img.naturalHeight}px, คะแนน ${forensics.score}/100)`
+        );
       };
       img.onerror = () => {
         state.slipFileMeta = null;
@@ -1137,6 +1169,12 @@
       )
       .join('');
 
+    logActivity(
+      'slip_verify_run',
+      'payment',
+      `ตรวจสลิปเบื้องต้น: ${allOk ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์'} (Score ${state.slipFileMeta?.forensics?.score || 0}/100)`
+    );
+
     if (allOk) {
       showToast(
         isEn
@@ -1246,6 +1284,12 @@
 
     state.orders.unshift(newOrder);
     saveStorage(STORAGE_KEYS.ORDERS, state.orders);
+    logActivity(
+      'order_confirmed',
+      'order',
+      `ยืนยันสั่งจองสำเร็จ ${orderId} (${newOrder.studentId}) ยอด ${newOrder.total} บาท [Sheet:${newOrder.syncedToSheet ? 'OK' : 'Local'}]`,
+      true
+    );
 
     state.cart = [];
     state.pendingDraft = null;
@@ -1359,13 +1403,18 @@
     paymentPanel.classList.add('hidden');
     receipt.classList.remove('hidden');
 
-    document.getElementById('printReceiptBtn').addEventListener('click', () => window.print());
+    document.getElementById('printReceiptBtn').addEventListener('click', () => {
+      logActivity('receipt_print', 'order', `พิมพ์/บันทึกใบสั่งจอง ${order.orderId}`);
+      window.print();
+    });
     document.getElementById('trackThisOrderBtn').addEventListener('click', () => {
+      logActivity('order_track_from_receipt', 'tracking', `กดติดตามใบจองจากใบเสร็จ ${order.orderId}`);
       document.getElementById('trackQueryInput').value = order.orderId;
       renderTrackingResult(order);
       document.getElementById('track').scrollIntoView({ behavior: 'smooth' });
     });
     document.getElementById('newOrderBtn').addEventListener('click', () => {
+      logActivity('order_new_start', 'order', 'เริ่มทำรายการสั่งจองใหม่');
       state.lastReceiptOrder = null;
       receipt.classList.add('hidden');
       document.getElementById('checkoutForm').reset();
@@ -1414,6 +1463,7 @@
     }
 
     if (!found) {
+      logActivity('order_track_search', 'tracking', `ค้นหาสถานะ "${query}" -> ไม่พบข้อมูล`);
       state.lastTrackedOrder = null;
       container.innerHTML = `
         <div style="padding:18px;border-radius:8px;background:var(--danger-bg);color:var(--danger);font-size:0.9rem;">
@@ -1427,6 +1477,11 @@
       return;
     }
 
+    logActivity(
+      'order_track_search',
+      'tracking',
+      `ค้นหาสถานะ "${query}" -> พบ ${found.orderId} (${found.pickedUp ? 'เบิกแล้ว' : 'ยังไม่เบิก'})`
+    );
     state.lastTrackedOrder = found;
     renderTrackingResult(found);
   }
@@ -1668,12 +1723,14 @@
       document.getElementById('adminDashboardView').classList.remove('hidden');
       renderAdminDashboard();
       syncOrdersFromGoogleSheet(false);
+      logActivity('admin_login', 'admin', 'ผู้ดูแลระบบเข้าสู่ระบบสำเร็จ', true);
       showToast(
         state.lang === 'en'
           ? 'Signed in as Faculty Administrator'
           : 'เข้าสู่ระบบผู้ดูแลระบบเรียบร้อยแล้ว'
       );
     } else {
+      logActivity('admin_login_failed', 'admin', 'กรอกรหัสผ่านผู้ดูแลระบบไม่ถูกต้อง');
       showToast(
         state.lang === 'en' ? 'Incorrect administrator password' : 'รหัสผ่านผู้ดูแลระบบไม่ถูกต้อง'
       );
@@ -1746,6 +1803,18 @@
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  function downloadTextFile(filename, content, mimeType = 'text/plain;charset=utf-8;') {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', filename);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -2098,6 +2167,85 @@
           </table>
         </div>
       </div>
+
+      <!-- 5. Website Activity Logfile -->
+      ${(() => {
+        const allActivityLogs = window.EngActivityLog?.getLogs ? window.EngActivityLog.getLogs() : [];
+        const categories = [
+          { id: 'all', th: `ทั้งหมด (${allActivityLogs.length})`, en: `All (${allActivityLogs.length})` },
+          { id: 'catalog', th: 'เลือกดูสินค้า', en: 'Catalog' },
+          { id: 'cart', th: 'ตะกร้า', en: 'Cart' },
+          { id: 'order', th: 'สั่งจอง', en: 'Order' },
+          { id: 'payment', th: 'ชำระเงิน/สลิป', en: 'Payment' },
+          { id: 'tracking', th: 'ติดตามสถานะ', en: 'Tracking' },
+          { id: 'chatbot', th: 'Chatbot', en: 'Chatbot' },
+          { id: 'ui', th: 'UI/นำทาง', en: 'UI/Nav' },
+          { id: 'admin', th: 'Admin', en: 'Admin' }
+        ];
+        const filteredActivity = allActivityLogs.filter((l) =>
+          state.activityFilter === 'all' ? true : l.category === state.activityFilter
+        );
+        return `
+      <div class="admin-section no-print">
+        <div class="admin-section-header">
+          <div>
+            <h4 style="color:var(--secondary);">${isEn ? '5. Website Activity Logfile (ActivityLogs)' : '5. บันทึก Logfile ทุกกิจกรรมบนเว็บไซต์ (ActivityLogs)'}</h4>
+            <p style="font-size:0.8rem;color:var(--text-muted);">${
+              isEn
+                ? `Records every selection across catalog, cart, checkout, tracking, FAQ, UI, chatbot & admin (${allActivityLogs.length} entries stored locally, synced to Sheet ActivityLogs).`
+                : `บันทึกทุกการเลือกและกิจกรรมบนหน้าเว็บ (สินค้า, ตะกร้า, สั่งจอง, สลิป, ติดตาม, แชท, UI, Admin) จำนวน ${allActivityLogs.length} รายการ พร้อมส่งออกเป็นไฟล์ .log`
+            }</p>
+          </div>
+          <div class="admin-toolbar">
+            ${
+              sheetConnected
+                ? `<button type="button" id="adminSyncActivityLogsBtn" class="btn btn-outline btn-sm">${isEn ? 'Sync Logs' : 'ซิงก์ Log จาก Sheet'}</button>`
+                : ''
+            }
+            <button type="button" id="adminDownloadLogfileBtn" class="btn btn-primary btn-sm">${isEn ? 'Download Logfile (.log)' : 'ดาวน์โหลด Logfile (.log)'}</button>
+            <button type="button" id="adminExportActivityCsvBtn" class="btn btn-outline btn-sm">${isEn ? 'Export CSV' : 'โหลด Activity (CSV)'}</button>
+            <button type="button" id="adminClearActivityLogsBtn" class="btn btn-ghost btn-sm">${isEn ? 'Clear Local Logs' : 'ล้าง Log ในเครื่อง'}</button>
+          </div>
+        </div>
+        <div class="filter-tabs" style="margin-bottom:10px;flex-wrap:wrap;">
+          ${categories
+            .map(
+              (c) =>
+                `<button type="button" class="filter-tab ${state.activityFilter === c.id ? 'active' : ''}" data-activity-filter="${escapeHtml(c.id)}">${escapeHtml(isEn ? c.en : c.th)}</button>`
+            )
+            .join('')}
+        </div>
+        <div class="table-wrap" style="max-height:320px;overflow-y:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>${isEn ? 'Timestamp' : 'วัน–เวลา'}</th>
+                <th>${isEn ? 'Category' : 'หมวด'}</th>
+                <th>${isEn ? 'Event' : 'กิจกรรม'}</th>
+                <th>${isEn ? 'Selection / Detail' : 'รายละเอียดการเลือก'}</th>
+                <th>${isEn ? 'Context' : 'สภาพแวดล้อม'}</th>
+              </tr>
+            </thead>
+            <tbody>${
+              filteredActivity
+                .slice(0, 50)
+                .map(
+                  (l) => `
+                  <tr>
+                    <td class="mono" style="font-size:0.74rem;white-space:nowrap;">${escapeHtml(l.timestamp)}</td>
+                    <td><span class="badge badge-dark">${escapeHtml(l.category || 'general')}</span></td>
+                    <td class="mono" style="font-size:0.76rem;">${escapeHtml(l.event)}</td>
+                    <td style="font-size:0.81rem;">${escapeHtml(l.detail)}</td>
+                    <td class="mono" style="font-size:0.73rem;color:var(--text-muted);white-space:nowrap;">${escapeHtml(String(l.lang || 'th').toUpperCase())} / ${escapeHtml(l.theme || 'light')}</td>
+                  </tr>`
+                )
+                .join('') ||
+              `<tr><td colspan="5" style="text-align:center;">${isEn ? 'No activity logs in this filter yet.' : 'ยังไม่มีบันทึกกิจกรรมในหมวดหมู่นี้'}</td></tr>`
+            }</tbody>
+          </table>
+        </div>
+      </div>`;
+      })()}
     `;
 
     bindAdminDashboardEvents();
@@ -2154,6 +2302,7 @@
     order.statusStep = 4;
 
     saveStorage(STORAGE_KEYS.ORDERS, state.orders);
+    logActivity('admin_pickup_deduct', 'admin', `ตัดระบบเบิกสินค้า ${order.orderId} (${order.studentId})`, true);
     state.adminSelectedOrderId = order.orderId;
     if (state.lastTrackedOrder && state.lastTrackedOrder.orderId === order.orderId) {
       renderTrackingResult(order);
@@ -2180,6 +2329,7 @@
     if (!dash) return;
 
     document.getElementById('adminLogoutBtn')?.addEventListener('click', () => {
+      logActivity('admin_logout', 'admin', 'ผู้ดูแลระบบออกจากระบบ', true);
       state.adminAuthenticated = false;
       state.adminSelectedOrderId = null;
       document.getElementById('adminDashboardView').classList.add('hidden');
@@ -2197,6 +2347,12 @@
       saveStorage(STORAGE_KEYS.STOCK, state.stockMap);
       const report = computeInventoryReport();
       const shortages = report.filter((r) => r.restockNeeded > 0);
+      logActivity(
+        'admin_stock_save',
+        'admin',
+        `บันทึกสต๊อก ${report.length} รายการ (ขาดสต๊อก ${shortages.length} รายการ)`,
+        true
+      );
       renderAdminDashboard();
 
       if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
@@ -2246,6 +2402,7 @@
         ['รหัส', 'รายการสินค้า', 'ไซส์', 'สต๊อกเตรียมไว้', 'ยอดจองตัดจ่าย', 'คงเหลือสุทธิ', 'จำนวนที่ต้องสั่งเพิ่ม'],
         rows
       );
+      logActivity('admin_export_restock_csv', 'admin', `ดาวน์โหลด Restock CSV (${shortages.length} รายการ)`);
       showToast(state.lang === 'en' ? 'Downloaded restock alert CSV' : 'ดาวน์โหลดรายการที่ต้องสั่งเพิ่ม (CSV) แล้ว');
     });
 
@@ -2267,6 +2424,7 @@
         ['รหัส', 'รายการสินค้า', 'ไซส์', 'สต๊อกเตรียมไว้', 'ยอดจอง(ตัดจ่าย)', 'เบิกส่งมอบแล้ว', 'คงเหลือสุทธิ', 'ต้องสั่งเพิ่ม', 'สถานะสต๊อก', 'มูลค่ายอดจอง(บาท)'],
         rows
       );
+      logActivity('admin_export_inventory_csv', 'admin', 'ดาวน์โหลดรายงานสต๊อก CSV');
       showToast(state.lang === 'en' ? 'Downloaded inventory report CSV' : 'ดาวน์โหลดรายงานสต๊อกสินค้าทั้งหมด (CSV) แล้ว');
     });
 
@@ -2290,10 +2448,14 @@
         ['รหัสใบจอง', 'วันที่จอง', 'ชื่อ-นามสกุล', 'รหัสนักศึกษา', 'ชั้นปี', 'หลักสูตร', 'เบอร์โทร', 'รายการสินค้า', 'ยอดรวม(บาท)', 'อ้างอิงสลิป', 'สถานะเบิกของ', 'เวลาที่ตัดระบบ'],
         rows
       );
+      logActivity('admin_export_orders_csv', 'admin', `ดาวน์โหลดใบสั่งจองทั้งหมด CSV (${state.orders.length} รายการ)`);
       showToast(state.lang === 'en' ? 'Downloaded all orders CSV' : 'ดาวน์โหลดไฟล์ใบสั่งจองทั้งหมด (CSV) แล้ว');
     });
 
-    document.getElementById('adminPrintBtn')?.addEventListener('click', () => window.print());
+    document.getElementById('adminPrintBtn')?.addEventListener('click', () => {
+      logActivity('admin_print_summary', 'admin', 'สั่งพิมพ์สรุปยอด Admin');
+      window.print();
+    });
 
     document.getElementById('adminExportChatBtn')?.addEventListener('click', () => {
       const logs = window.EngChatbot?.getLogs ? window.EngChatbot.getLogs() : [];
@@ -2312,6 +2474,7 @@
         ['รหัสบันทึก', 'วันเวลา', 'ภาษา', 'คำถาม', 'คำตอบ', 'หมวดหมู่', 'ขอบเขต', 'ช่องทาง'],
         rows
       );
+      logActivity('admin_export_chat_csv', 'admin', `ดาวน์โหลดประวัติแชท CSV (${logs.length} รายการ)`);
       showToast(state.lang === 'en' ? 'Downloaded Chatbot Q&A logs CSV' : 'ดาวน์โหลดประวัติการถาม–ตอบ Chatbot (CSV) แล้ว');
     });
 
@@ -2321,6 +2484,7 @@
         const res = await window.EngSheetsSync.fetchChatLogs();
         if (res && res.ok && Array.isArray(res.chatLogs)) {
           window.EngChatbot?.setLogs?.(res.chatLogs);
+          logActivity('admin_sync_chat_sheet', 'admin', `ซิงก์ ChatLogs จาก Google Sheet (${res.chatLogs.length} รายการ)`);
           renderAdminDashboard();
           showToast(
             state.lang === 'en'
@@ -2346,6 +2510,11 @@
       const found = state.orders.find(
         (o) => o.orderId.toUpperCase() === q || o.studentId.toUpperCase() === q
       );
+      logActivity(
+        'admin_pickup_lookup',
+        'admin',
+        `ตรวจสอบรหัสเบิกของ "${q}" -> ${found ? found.orderId : 'ไม่พบ'}`
+      );
       if (!found) {
         state.adminSelectedOrderId = null;
         document.getElementById('adminPickupResult').innerHTML = `<p style="color:var(--danger);font-size:0.86rem;">${
@@ -2360,11 +2529,108 @@
     dash.querySelectorAll('[data-admin-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.adminFilter = btn.getAttribute('data-admin-filter');
+        logActivity('admin_order_filter', 'admin', `กรองรายการใบสั่งจอง: ${state.adminFilter}`);
         renderAdminDashboard();
       });
     });
 
-    document.getElementById('adminSyncSheetBtn')?.addEventListener('click', () => syncOrdersFromGoogleSheet(true));
+    dash.querySelectorAll('[data-activity-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activityFilter = btn.getAttribute('data-activity-filter') || 'all';
+        renderAdminDashboard();
+      });
+    });
+
+    document.getElementById('adminDownloadLogfileBtn')?.addEventListener('click', () => {
+      const allLogs = window.EngActivityLog?.getLogs ? window.EngActivityLog.getLogs() : [];
+      const filtered = allLogs.filter((l) =>
+        state.activityFilter === 'all' ? true : l.category === state.activityFilter
+      );
+      const logText = window.EngActivityLog?.formatLogfileText
+        ? window.EngActivityLog.formatLogfileText(filtered)
+        : '';
+      downloadTextFile('ruts-eng-activity.log', logText);
+      logActivity('admin_download_logfile', 'admin', `ดาวน์โหลด Logfile (.log) ${filtered.length} รายการ`);
+      showToast(
+        state.lang === 'en'
+          ? `Downloaded ruts-eng-activity.log (${filtered.length} entries)`
+          : `ดาวน์โหลดไฟล์ Logfile (.log) จำนวน ${filtered.length} รายการแล้ว`
+      );
+    });
+
+    document.getElementById('adminExportActivityCsvBtn')?.addEventListener('click', () => {
+      const allLogs = window.EngActivityLog?.getLogs ? window.EngActivityLog.getLogs() : [];
+      const filtered = allLogs.filter((l) =>
+        state.activityFilter === 'all' ? true : l.category === state.activityFilter
+      );
+      const rows = filtered.map((l) => [
+        l.logId,
+        l.timestamp,
+        l.sessionId || '',
+        l.category,
+        l.event,
+        l.detail,
+        l.lang,
+        l.theme
+      ]);
+      downloadCsv(
+        'ruts-eng-activity-logs.csv',
+        ['รหัสบันทึก', 'วัน-เวลา', 'Session ID', 'หมวดหมู่', 'กิจกรรม', 'รายละเอียดการเลือก', 'ภาษา', 'ธีม'],
+        rows
+      );
+      logActivity('admin_export_activity_csv', 'admin', `ดาวน์โหลด Activity Log CSV (${filtered.length} รายการ)`);
+      showToast(
+        state.lang === 'en'
+          ? `Downloaded Activity Logs CSV (${filtered.length} entries)`
+          : `ดาวน์โหลด Activity Logs (CSV) ${filtered.length} รายการแล้ว`
+      );
+    });
+
+    document.getElementById('adminSyncActivityLogsBtn')?.addEventListener('click', async () => {
+      if (!window.EngSheetsSync || !window.EngSheetsSync.isConfigured()) return;
+      try {
+        const res = await window.EngSheetsSync.fetchActivityLogs();
+        if (res && res.ok && Array.isArray(res.activityLogs)) {
+          const existing = window.EngActivityLog?.getLogs ? window.EngActivityLog.getLogs() : [];
+          const seen = new Set();
+          const merged = [...existing, ...res.activityLogs]
+            .filter((item) => {
+              if (!item || !item.logId || seen.has(item.logId)) return false;
+              seen.add(item.logId);
+              return true;
+            })
+            .sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
+          window.EngActivityLog?.setLogs?.(merged);
+          logActivity('admin_sync_activity_sheet', 'admin', `ซิงก์ ActivityLogs จาก Google Sheet (${res.activityLogs.length} รายการ)`);
+          renderAdminDashboard();
+          showToast(
+            state.lang === 'en'
+              ? `Synced ${res.activityLogs.length} activity logs from Google Sheet`
+              : `ซิงก์ Logfile กิจกรรม ${res.activityLogs.length} รายการจาก Google Sheet แล้ว`
+          );
+        } else {
+          showToast((res && res.error) || 'Failed to sync ActivityLogs');
+        }
+      } catch {
+        showToast(
+          state.lang === 'en'
+            ? 'Could not sync ActivityLogs (make sure Code.gs is redeployed)'
+            : 'ไม่สามารถซิงก์ ActivityLogs ได้ (โปรดอัปเดตและ Deploy Code.gs เวอร์ชันใหม่)'
+        );
+      }
+    });
+
+    document.getElementById('adminClearActivityLogsBtn')?.addEventListener('click', () => {
+      window.EngActivityLog?.clearLogs?.();
+      logActivity('admin_clear_local_logs', 'admin', 'ล้าง Activity Logfile ในเครื่องและเริ่มบันทึกใหม่');
+      renderAdminDashboard();
+      showToast(state.lang === 'en' ? 'Cleared local activity logs' : 'ล้างบันทึกกิจกรรมในเครื่องแล้ว');
+    });
+
+    document.getElementById('adminSyncSheetBtn')?.addEventListener('click', () => {
+      logActivity('admin_sync_orders_sheet', 'admin', 'กดซิงก์ข้อมูลออเดอร์และสต๊อกจาก Google Sheet');
+      syncOrdersFromGoogleSheet(true);
+    });
 
     document.getElementById('adminSheetConfigForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -2453,9 +2719,20 @@
 
     const mobileBtn = document.getElementById('mobileMenuBtn');
     const mobileNav = document.getElementById('mobileNav');
-    mobileBtn.addEventListener('click', () => mobileNav.classList.toggle('open'));
+    mobileBtn.addEventListener('click', () => {
+      const isOpen = mobileNav.classList.toggle('open');
+      logActivity('mobile_menu_toggle', 'ui', isOpen ? 'เปิดเมนูมือถือ' : 'ปิดเมนูมือถือ');
+    });
     mobileNav.querySelectorAll('a').forEach((link) => {
-      link.addEventListener('click', () => mobileNav.classList.remove('open'));
+      link.addEventListener('click', () => {
+        mobileNav.classList.remove('open');
+        logActivity('nav_select', 'ui', `เลือกเมนูนำทาง (Mobile): ${link.getAttribute('href') || link.textContent.trim()}`);
+      });
+    });
+    document.querySelectorAll('.nav-links a').forEach((link) => {
+      link.addEventListener('click', () => {
+        logActivity('nav_select', 'ui', `เลือกเมนูนำทาง: ${link.getAttribute('href') || link.textContent.trim()}`);
+      });
     });
 
     document.querySelectorAll('[data-category]').forEach((tab) => {
@@ -2463,6 +2740,7 @@
         document.querySelectorAll('[data-category]').forEach((t) => t.classList.remove('active'));
         tab.classList.add('active');
         state.activeCategory = tab.getAttribute('data-category');
+        logActivity('category_filter', 'catalog', `เลือกหมวดหมู่สินค้า: ${state.activeCategory}`);
         renderCatalog();
       });
     });
@@ -2470,6 +2748,13 @@
     document.getElementById('productSearchInput').addEventListener('input', (e) => {
       state.searchQuery = e.target.value;
       renderCatalog();
+      clearTimeout(productSearchLogTimer);
+      const q = e.target.value.trim();
+      if (q) {
+        productSearchLogTimer = setTimeout(() => {
+          logActivity('product_search', 'catalog', `ค้นหาสินค้า: "${q.slice(0, 60)}"`);
+        }, 500);
+      }
     });
 
     document.getElementById('productGrid').addEventListener('click', (e) => {
@@ -2479,17 +2764,30 @@
       }
     });
 
-    document.getElementById('openCartBtn').addEventListener('click', () => openOverlay('cartDrawer'));
-    document.getElementById('editCartFromSummaryBtn').addEventListener('click', () => openOverlay('cartDrawer'));
+    document.getElementById('openCartBtn').addEventListener('click', () => {
+      logActivity('cart_open', 'cart', `เปิดดูตะกร้าสินค้า (${state.cart.length} รายการ)`);
+      openOverlay('cartDrawer');
+    });
+    document.getElementById('editCartFromSummaryBtn').addEventListener('click', () => {
+      logActivity('cart_edit_summary', 'cart', 'กดแก้ไขรายการจากสรุปตะกร้า');
+      openOverlay('cartDrawer');
+    });
     document.getElementById('closeCartBtn').addEventListener('click', closeAllOverlays);
     document.getElementById('closeModalBtn').addEventListener('click', closeAllOverlays);
     document.getElementById('closeAdminModalBtn').addEventListener('click', closeAllOverlays);
-    document.getElementById('openAdminBtn').addEventListener('click', openAdminModal);
-    document.getElementById('mobileOpenAdminBtn').addEventListener('click', () => {
-      mobileNav.classList.remove('open');
+    document.getElementById('openAdminBtn').addEventListener('click', () => {
+      logActivity('admin_modal_open', 'admin', 'เปิดหน้าต่างผู้ดูแลระบบ (Navbar)');
       openAdminModal();
     });
-    document.getElementById('footerAdminBtn').addEventListener('click', openAdminModal);
+    document.getElementById('mobileOpenAdminBtn').addEventListener('click', () => {
+      mobileNav.classList.remove('open');
+      logActivity('admin_modal_open', 'admin', 'เปิดหน้าต่างผู้ดูแลระบบ (Mobile)');
+      openAdminModal();
+    });
+    document.getElementById('footerAdminBtn').addEventListener('click', () => {
+      logActivity('admin_modal_open', 'admin', 'เปิดหน้าต่างผู้ดูแลระบบ (Footer)');
+      openAdminModal();
+    });
     document.getElementById('adminLoginForm').addEventListener('submit', handleAdminLogin);
     document.getElementById('adminDashboardView').addEventListener('click', (e) => {
       const deductBtn = e.target.closest('[data-admin-deduct]');
@@ -2504,6 +2802,7 @@
         if (order && !order.pickedUp) {
           order.statusStep = 4;
           saveStorage(STORAGE_KEYS.ORDERS, state.orders);
+          logActivity('admin_mark_ready', 'admin', `อัปเดตสถานะพร้อมรับสินค้า ${oid}`);
           renderAdminDashboard();
           if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
             window.EngSheetsSync.updateStatus(oid, 4).catch(() => {});
@@ -2519,6 +2818,7 @@
     });
 
     document.getElementById('proceedCheckoutBtn').addEventListener('click', () => {
+      logActivity('checkout_proceed', 'order', `ไปขั้นตอนกรอกข้อมูลผู้จอง (${state.cart.length} รายการ)`);
       closeAllOverlays();
       document.getElementById('checkout').scrollIntoView({ behavior: 'smooth' });
     });
@@ -2527,8 +2827,10 @@
       const removeBtn = e.target.closest('[data-remove-cart]');
       if (removeBtn) {
         const idx = Number(removeBtn.getAttribute('data-remove-cart'));
+        const removed = state.cart[idx];
         state.cart.splice(idx, 1);
         saveStorage(STORAGE_KEYS.CART, state.cart);
+        logActivity('cart_remove', 'cart', `ลบ ${removed?.code || 'item'} (${removed?.size || '-'}) ออกจากตะกร้า`);
         resetSlipVerification();
         updateCartUI();
         return;
@@ -2539,11 +2841,17 @@
         const idx = Number(qtyBtn.getAttribute('data-cart-qty'));
         const delta = Number(qtyBtn.getAttribute('data-delta'));
         if (!state.cart[idx]) return;
+        const targetItem = state.cart[idx];
         state.cart[idx].qty += delta;
         if (state.cart[idx].qty <= 0) {
           state.cart.splice(idx, 1);
         }
         saveStorage(STORAGE_KEYS.CART, state.cart);
+        logActivity(
+          'cart_qty_change',
+          'cart',
+          `ปรับจำนวนในตะกร้า ${targetItem.code} (${targetItem.size || '-'}) เป็น ${Math.max(0, targetItem.qty)}`
+        );
         resetSlipVerification();
         updateCartUI();
       }
@@ -2551,6 +2859,7 @@
 
     document.querySelectorAll('input[name="deliveryMethod"]').forEach((r) => {
       r.addEventListener('change', () => {
+        logActivity('delivery_method_select', 'order', `เลือกวิธีรับสินค้า: ${r.value}`);
         resetSlipVerification();
         toggleDeliveryFields();
       });
@@ -2558,12 +2867,14 @@
 
     document.getElementById('checkoutForm').addEventListener('submit', handleStep1Submit);
     document.getElementById('backToStep1Btn').addEventListener('click', () => {
+      logActivity('checkout_back_step1', 'order', 'ย้อนกลับไปแก้ไขข้อมูลผู้จอง');
       document.getElementById('paymentVerifyPanel').classList.add('hidden');
       document.getElementById('checkoutForm').classList.remove('hidden');
     });
 
     document.getElementById('copyBankAccBtn').addEventListener('click', async () => {
       const acc = BANK_ACCOUNT_INFO.accountNumber;
+      logActivity('copy_bank_account', 'payment', 'คัดลอกเลขที่บัญชีธนาคารกรุงไทย');
       try {
         await navigator.clipboard.writeText(acc);
         showToast(state.lang === 'en' ? `Copied account number ${acc}` : `คัดลอกเลขที่บัญชี ${acc} แล้ว`);
@@ -2588,6 +2899,7 @@
     document.querySelectorAll('[data-sample-track]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const code = btn.getAttribute('data-sample-track');
+        logActivity('track_sample_click', 'tracking', `เลือกรหัสติดตามตัวอย่าง ${code}`);
         document.getElementById('trackQueryInput').value = code;
         handleTrackSearch(code);
       });
@@ -2599,6 +2911,15 @@
       const item = qBtn.closest('.faq-item');
       const isOpen = item.classList.toggle('open');
       qBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      logActivity(
+        'faq_toggle',
+        'faq',
+        `${isOpen ? 'เปิดอ่าน' : 'ปิด'} FAQ: ${(qBtn.textContent || '').trim().slice(0, 60)}`
+      );
+    });
+
+    document.querySelector('footer a[download]')?.addEventListener('click', () => {
+      logActivity('qr_download', 'ui', 'ดาวน์โหลดภาพ QR Code เว็บไซต์ (.png)');
     });
   }
 
@@ -2615,6 +2936,7 @@
     if (window.EngChatbot && typeof window.EngChatbot.init === 'function') {
       window.EngChatbot.init();
     }
+    logActivity('page_view', 'system', `เข้าชมหน้าเว็บไซต์ (${state.lang.toUpperCase()}, ${state.theme})`);
   }
 
   document.addEventListener('DOMContentLoaded', init);

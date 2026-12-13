@@ -828,16 +828,31 @@
       const dataUrl = ev.target.result;
       const img = new Image();
       img.onload = () => {
+        let compressedUrl = dataUrl;
+        try {
+          const maxDim = 480;
+          const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
+          canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
+          const ctx2d = canvas.getContext('2d');
+          if (ctx2d) {
+            ctx2d.drawImage(img, 0, 0, canvas.width, canvas.height);
+            compressedUrl = canvas.toDataURL('image/jpeg', 0.68);
+          }
+        } catch {
+          compressedUrl = dataUrl;
+        }
         state.slipFileMeta = {
           name: file.name,
           size: file.size,
           type: file.type,
           width: img.naturalWidth,
           height: img.naturalHeight,
-          dataUrl
+          dataUrl: compressedUrl
         };
         previewBox.innerHTML = `
-          <img src="${dataUrl}" alt="Slip Preview" />
+          <img src="${compressedUrl}" alt="Slip Preview" />
           <div>
             <div>${state.lang === 'en' ? 'Uploaded slip' : 'อัปโหลดสลิปแล้ว'}: <strong>${escapeHtml(file.name)}</strong></div>
             <div style="font-size:0.76rem;">${img.naturalWidth}×${img.naturalHeight} px • ${(file.size / 1024).toFixed(1)} KB</div>
@@ -937,7 +952,7 @@
     }
   }
 
-  function handleFinalOrderConfirm(e) {
+  async function handleFinalOrderConfirm(e) {
     e.preventDefault();
 
     if (!state.slipVerified || !state.pendingDraft || !state.cart.length || !state.slipFileMeta) {
@@ -959,6 +974,11 @@
       );
       return;
     }
+
+    const confirmBtn = document.getElementById('finalConfirmOrderBtn');
+    const prevBtnText = confirmBtn.textContent;
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = state.lang === 'en' ? 'Saving reservation...' : 'กำลังบันทึกข้อมูลสั่งจอง...';
 
     const randomNum = Math.floor(1000 + Math.random() * 9000);
     const orderId = `ENG-2569-${randomNum}`;
@@ -985,6 +1005,7 @@
       pickedUp: false,
       pickedUpAt: null,
       pickedUpBy: null,
+      syncedToSheet: false,
       createdAt: timestamp,
       total: grandTotal,
       items: state.cart.map((item) => ({
@@ -997,6 +1018,19 @@
         unitPrice: item.unitPrice
       }))
     };
+
+    if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
+      try {
+        const res = await window.EngSheetsSync.createOrder(newOrder);
+        if (res && res.ok) {
+          newOrder.syncedToSheet = true;
+        }
+      } catch {
+        newOrder.syncedToSheet = false;
+      }
+    }
+
+    confirmBtn.textContent = prevBtnText;
 
     state.orders.unshift(newOrder);
     saveStorage(STORAGE_KEYS.ORDERS, state.orders);
@@ -1050,10 +1084,14 @@
 
     const bankTitle = isEn ? BANK_ACCOUNT_INFO.bankNameEn : BANK_ACCOUNT_INFO.bankNameTh;
 
+    const syncBadge = order.syncedToSheet
+      ? `<span class="badge badge-primary" style="margin-left:6px;">${isEn ? 'Synced to Google Sheet' : 'บันทึกลง Google Sheet แล้ว'}</span>`
+      : '';
+
     receipt.innerHTML = `
       <div class="receipt-header">
         <div>
-          <span class="badge badge-success" style="margin-bottom:6px;">${isEn ? 'Payment & Preliminary Slip Verified' : 'ชำระเงินและตรวจสอบสลิปเบื้องต้นเรียบร้อย'}</span>
+          <span class="badge badge-success" style="margin-bottom:6px;">${isEn ? 'Payment & Preliminary Slip Verified' : 'ชำระเงินและตรวจสอบสลิปเบื้องต้นเรียบร้อย'}</span>${syncBadge}
           <h3 style="font-size:1.2rem;color:var(--secondary);">${isEn ? 'Official Student Apparel & Gear Order Slip • Faculty of Engineering' : 'ใบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์'}</h3>
           <span style="font-size:0.84rem;color:var(--text-muted);">${isEn ? 'Order Date' : 'วันที่ทำรายการ'}: ${escapeHtml(order.createdAt)}</span>
         </div>
@@ -1128,7 +1166,7 @@
   }
 
   // ---------- Order Tracking ----------
-  function handleTrackSearch(queryRaw) {
+  async function handleTrackSearch(queryRaw) {
     const query = queryRaw.trim().toUpperCase();
     const container = document.getElementById('trackResultContainer');
 
@@ -1142,9 +1180,26 @@
       return;
     }
 
-    const found = state.orders.find(
-      (o) => o.orderId.toUpperCase() === query || o.studentId.toUpperCase() === query
-    );
+    let found = null;
+    if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
+      container.innerHTML = `<p style="color:var(--text-muted);font-size:0.9rem;">${
+        state.lang === 'en' ? 'Checking Google Sheet...' : 'กำลังตรวจสอบข้อมูลจาก Google Sheet...'
+      }</p>`;
+      try {
+        const res = await window.EngSheetsSync.trackOrder(query);
+        if (res && res.ok && res.order) {
+          found = res.order;
+        }
+      } catch {
+        // Fallback to local state.orders
+      }
+    }
+
+    if (!found) {
+      found = state.orders.find(
+        (o) => o.orderId.toUpperCase() === query || o.studentId.toUpperCase() === query
+      );
+    }
 
     if (!found) {
       state.lastTrackedOrder = null;
@@ -1340,11 +1395,39 @@
     return pureJsSha256(utf8);
   }
 
+  async function syncOrdersFromGoogleSheet(showFeedback = false) {
+    if (!window.EngSheetsSync || !window.EngSheetsSync.isConfigured()) return;
+    try {
+      const res = await window.EngSheetsSync.fetchOrders();
+      if (res && res.ok && Array.isArray(res.orders)) {
+        state.orders = res.orders;
+        saveStorage(STORAGE_KEYS.ORDERS, state.orders);
+        if (state.adminAuthenticated) renderAdminDashboard();
+        if (showFeedback) {
+          showToast(
+            state.lang === 'en'
+              ? `Synced ${res.orders.length} orders from Google Sheet`
+              : `ซิงก์ข้อมูล ${res.orders.length} รายการจาก Google Sheet แล้ว`
+          );
+        }
+      }
+    } catch {
+      if (showFeedback) {
+        showToast(
+          state.lang === 'en'
+            ? 'Failed to sync from Google Sheet'
+            : 'ไม่สามารถดึงข้อมูลจาก Google Sheet ได้'
+        );
+      }
+    }
+  }
+
   function openAdminModal() {
     document.getElementById('adminLoginView').classList.toggle('hidden', state.adminAuthenticated);
     document.getElementById('adminDashboardView').classList.toggle('hidden', !state.adminAuthenticated);
     if (state.adminAuthenticated) {
       renderAdminDashboard();
+      syncOrdersFromGoogleSheet(false);
     } else {
       document.getElementById('adminPasswordInput').value = '';
     }
@@ -1363,6 +1446,7 @@
       document.getElementById('adminLoginView').classList.add('hidden');
       document.getElementById('adminDashboardView').classList.remove('hidden');
       renderAdminDashboard();
+      syncOrdersFromGoogleSheet(false);
       showToast(
         state.lang === 'en'
           ? 'Signed in as Faculty Administrator'
@@ -1500,6 +1584,9 @@
       ? state.orders.find((o) => o.orderId === state.adminSelectedOrderId)
       : null;
 
+    const sheetConnected = window.EngSheetsSync && window.EngSheetsSync.isConfigured();
+    const savedSheetUrl = window.EngSheetsSync ? window.EngSheetsSync.getAppsScriptUrl() : '';
+
     dash.innerHTML = `
       <div class="admin-section-header no-print">
         <div>
@@ -1507,6 +1594,42 @@
           <div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(isEn ? ADMIN_CONFIG.officeLocationEn : ADMIN_CONFIG.officeLocationTh)}</div>
         </div>
         <button type="button" id="adminLogoutBtn" class="btn btn-outline btn-sm">${escapeHtml(t('adminLogoutBtn'))}</button>
+      </div>
+
+      <!-- 0. Google Sheet Integration Config -->
+      <div class="admin-section no-print">
+        <div class="admin-section-header">
+          <div>
+            <h4 style="color:var(--secondary);">
+              ${isEn ? 'Google Sheet Auto-Storage' : 'การเชื่อมต่อฐานข้อมูล Google Sheet อัตโนมัติ'}
+              <span class="badge ${sheetConnected ? 'badge-success' : 'badge-accent'}" style="margin-left:6px;">
+                ${sheetConnected ? (isEn ? 'Connected' : 'เชื่อมต่อแล้ว') : isEn ? 'Local Backup Only' : 'โหมดสำรองในเครื่อง'}
+              </span>
+            </h4>
+            <p style="font-size:0.8rem;color:var(--text-muted);">
+              Sheet ID: <span class="mono">${escapeHtml(GOOGLE_SHEET_CONFIG.spreadsheetId)}</span> •
+              <a href="${escapeHtml(GOOGLE_SHEET_CONFIG.spreadsheetUrl)}" target="_blank" rel="noopener" style="color:var(--primary);text-decoration:underline;">
+                ${isEn ? 'Open Google Sheet' : 'เปิดดู Google Sheet'}
+              </a>
+            </p>
+          </div>
+          ${
+            sheetConnected
+              ? `<button type="button" id="adminSyncSheetBtn" class="btn btn-outline btn-sm">${isEn ? 'Sync Latest from Sheet' : 'ซิงก์ข้อมูลล่าสุดจาก Sheet'}</button>`
+              : ''
+          }
+        </div>
+        <form id="adminSheetConfigForm" class="track-search-bar" style="margin-bottom:8px;">
+          <input type="url" id="adminAppsScriptUrlInput" class="form-control mono" placeholder="https://script.google.com/macros/s/.../exec" value="${escapeHtml(savedSheetUrl)}" />
+          <button type="submit" class="btn btn-primary btn-sm">${isEn ? 'Save & Auto-Create Schema' : 'บันทึก & สร้างตารางอัตโนมัติ'}</button>
+        </form>
+        <p style="font-size:0.76rem;color:var(--text-muted);">
+          ${
+            isEn
+              ? 'Deploy google-apps-script/Code.gs inside your Google Sheet as a Web App (Anyone), paste the /exec URL above, and click Save to auto-create Orders, OrderItems & PurchaseSummary tabs.'
+              : 'นำไฟล์ google-apps-script/Code.gs ไปวางใน Extensions > Apps Script ของ Google Sheet แล้วกด Deploy Web App (Anyone) จากนั้นนำลิงก์ /exec มาวางเพื่อสร้างชีต Orders, OrderItems และ PurchaseSummary อัตโนมัติ'
+          }
+        </p>
       </div>
 
       <div class="admin-kpi-grid">
@@ -1646,7 +1769,7 @@
     `;
   }
 
-  function deductOrderPickup(orderId) {
+  async function deductOrderPickup(orderId) {
     const order = state.orders.find((o) => o.orderId === orderId);
     if (!order || order.pickedUp) return;
 
@@ -1663,6 +1786,15 @@
       renderTrackingResult(order);
     }
     renderAdminDashboard();
+
+    if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
+      try {
+        await window.EngSheetsSync.deductPickup(order.orderId, ts, order.pickedUpBy);
+      } catch {
+        // Local deduction already saved
+      }
+    }
+
     showToast(
       state.lang === 'en'
         ? `Order ${order.orderId} marked as picked up & deducted.`
@@ -1747,6 +1879,47 @@
         state.adminFilter = btn.getAttribute('data-admin-filter');
         renderAdminDashboard();
       });
+    });
+
+    document.getElementById('adminSyncSheetBtn')?.addEventListener('click', () => syncOrdersFromGoogleSheet(true));
+
+    document.getElementById('adminSheetConfigForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const url = document.getElementById('adminAppsScriptUrlInput').value.trim();
+      window.EngSheetsSync.setAppsScriptUrl(url);
+      if (!url) {
+        renderAdminDashboard();
+        showToast(state.lang === 'en' ? 'Cleared Google Sheet URL' : 'ล้างลิงก์ Google Sheet แล้ว');
+        return;
+      }
+      if (!window.EngSheetsSync.isConfigured()) {
+        showToast(
+          state.lang === 'en'
+            ? 'Please enter a valid https://script.google.com/macros/s/.../exec URL'
+            : 'กรุณาระบุลิงก์ Web App URL ที่ขึ้นต้นด้วย https://script.google.com/macros/s/...'
+        );
+        return;
+      }
+      try {
+        const res = await window.EngSheetsSync.pingAndSetup();
+        if (res && res.ok) {
+          showToast(
+            state.lang === 'en'
+              ? 'Connected & auto-created Google Sheet tabs!'
+              : 'เชื่อมต่อและสร้างชีตอัตโนมัติบน Google Sheet สำเร็จ!'
+          );
+          await syncOrdersFromGoogleSheet(false);
+          renderAdminDashboard();
+        } else {
+          showToast((res && res.error) || 'Connection failed');
+        }
+      } catch {
+        showToast(
+          state.lang === 'en'
+            ? 'Could not connect to Apps Script Web App URL'
+            : 'ไม่สามารถเชื่อมต่อกับ Web App URL ได้ โปรดตรวจสอบสิทธิ์ Anyone'
+        );
+      }
     });
   }
 
@@ -1849,6 +2022,9 @@
           order.statusStep = 4;
           saveStorage(STORAGE_KEYS.ORDERS, state.orders);
           renderAdminDashboard();
+          if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
+            window.EngSheetsSync.updateStatus(oid, 4).catch(() => {});
+          }
           showToast(state.lang === 'en' ? `Order ${oid} marked Ready for Pickup` : `อัปเดต ${oid} เป็นพร้อมรับสินค้าแล้ว`);
         }
       }

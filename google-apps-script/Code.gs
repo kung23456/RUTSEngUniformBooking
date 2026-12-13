@@ -1,0 +1,388 @@
+/**
+ * Google Apps Script Web App Backend
+ * ระบบเก็บข้อมูลอัตโนมัติผ่าน Google Sheet ID: 1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw
+ * ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย
+ *
+ * วิธีติดตั้ง (ใช้เวลา ~1 นาที):
+ * 1. เปิด Google Sheet: https://docs.google.com/spreadsheets/d/1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw/edit
+ * 2. ไปที่เมนู Extensions (ส่วนขยาย) > Apps Script
+ * 3. วางโค้ดไฟล์นี้ทั้งหมดลงใน Code.gs แล้วกดบันทึก (Ctrl+S)
+ * 4. กด Deploy > New deployment > เลือก Type: Web app
+ *    - Execute as: Me
+ *    - Who has access: Anyone
+ * 5. คัดลอก Web App URL มาใส่ในหน้า "ผู้ดูแลระบบ > ตั้งค่าการเชื่อมต่อ Google Sheet" (หรือใน js/data.js)
+ */
+
+const SPREADSHEET_ID = '1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw';
+
+const SHEET_SCHEMA = {
+  Orders: [
+    'orderId',
+    'createdAt',
+    'studentId',
+    'studentName',
+    'year',
+    'major',
+    'phone',
+    'contact',
+    'deliveryMethod',
+    'pickupSlot',
+    'itemsSummary',
+    'itemsJson',
+    'total',
+    'transferAmount',
+    'transferDatetime',
+    'transferRef',
+    'slipFileName',
+    'slipThumbnail',
+    'statusStep',
+    'pickedUp',
+    'pickedUpAt',
+    'pickedUpBy'
+  ],
+  OrderItems: [
+    'orderId',
+    'createdAt',
+    'studentId',
+    'studentName',
+    'productId',
+    'productName',
+    'size',
+    'summary',
+    'qty',
+    'unitPrice',
+    'lineTotal',
+    'pickedUp'
+  ],
+  PurchaseSummary: [
+    'productId',
+    'productName',
+    'size',
+    'totalQty',
+    'pickedUpQty',
+    'remainingQty',
+    'totalAmount',
+    'updatedAt'
+  ]
+};
+
+function getSpreadsheet() {
+  return SpreadsheetApp.openById(SPREADSHEET_ID);
+}
+
+/**
+ * ออกแบบและสร้างชีตพร้อมหัวตารางและรูปแบบอัตโนมัติหากยังไม่มี
+ */
+function setupSheetsIfNeeded() {
+  const ss = getSpreadsheet();
+  const createdSheets = [];
+
+  Object.keys(SHEET_SCHEMA).forEach(function (sheetName) {
+    let sheet = ss.getSheetByName(sheetName);
+    const headers = SHEET_SCHEMA[sheetName];
+
+    if (!sheet) {
+      sheet = ss.insertSheet(sheetName);
+      createdSheets.push(sheetName);
+    }
+
+    if (sheet.getLastRow() === 0) {
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      sheet.setFrozenRows(1);
+      const headerRange = sheet.getRange(1, 1, 1, headers.length);
+      headerRange
+        .setBackground('#881337')
+        .setFontColor('#FFFFFF')
+        .setFontWeight('bold')
+        .setHorizontalAlignment('center');
+      sheet.autoResizeColumns(1, headers.length);
+    }
+  });
+
+  // ลบ Sheet1 เริ่มต้นที่ว่างเปล่าออกหากสร้างชีตระบบครบแล้ว
+  const defaultSheet = ss.getSheetByName('Sheet1') || ss.getSheetByName('แผ่น1');
+  if (defaultSheet && ss.getSheets().length > 3 && defaultSheet.getLastRow() === 0) {
+    ss.deleteSheet(defaultSheet);
+  }
+
+  return { ss: ss, createdSheets: createdSheets };
+}
+
+function jsonResponse(payload) {
+  return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function readAllOrders(ss) {
+  const sheet = ss.getSheetByName('Orders');
+  if (!sheet || sheet.getLastRow() <= 1) return [];
+
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0];
+  const idx = {};
+  headers.forEach(function (h, i) {
+    idx[h] = i;
+  });
+
+  const orders = [];
+  for (let r = 1; r < values.length; r++) {
+    const row = values[r];
+    if (!row[idx.orderId]) continue;
+
+    let items = [];
+    try {
+      items = JSON.parse(row[idx.itemsJson] || '[]');
+    } catch (err) {
+      items = [];
+    }
+
+    orders.push({
+      orderId: String(row[idx.orderId] || ''),
+      createdAt: String(row[idx.createdAt] || ''),
+      studentId: String(row[idx.studentId] || ''),
+      studentName: String(row[idx.studentName] || ''),
+      year: String(row[idx.year] || ''),
+      major: String(row[idx.major] || ''),
+      phone: String(row[idx.phone] || ''),
+      contact: String(row[idx.contact] || ''),
+      deliveryMethod: String(row[idx.deliveryMethod] || 'pickup'),
+      pickupSlot: String(row[idx.pickupSlot] || ''),
+      total: Number(row[idx.total] || 0),
+      transferAmount: Number(row[idx.transferAmount] || 0),
+      transferDatetime: String(row[idx.transferDatetime] || ''),
+      transferRef: String(row[idx.transferRef] || ''),
+      slipFileName: String(row[idx.slipFileName] || ''),
+      slipDataUrl: String(row[idx.slipThumbnail] || ''),
+      statusStep: Number(row[idx.statusStep] || 2),
+      pickedUp: row[idx.pickedUp] === true || String(row[idx.pickedUp]).toUpperCase() === 'TRUE',
+      pickedUpAt: row[idx.pickedUpAt] ? String(row[idx.pickedUpAt]) : null,
+      pickedUpBy: row[idx.pickedUpBy] ? String(row[idx.pickedUpBy]) : null,
+      items: items
+    });
+  }
+
+  return orders.reverse();
+}
+
+function rebuildPurchaseSummary(ss) {
+  const orders = readAllOrders(ss);
+  const summaryMap = {};
+
+  orders.forEach(function (order) {
+    (order.items || []).forEach(function (item) {
+      const size = item.size || '-';
+      const key = (item.productId || item.name) + '::' + size;
+      if (!summaryMap[key]) {
+        summaryMap[key] = {
+          productId: item.productId || '',
+          productName: item.name || '',
+          size: size,
+          totalQty: 0,
+          pickedUpQty: 0,
+          totalAmount: 0
+        };
+      }
+      const entry = summaryMap[key];
+      const qty = Number(item.qty || 0);
+      entry.totalQty += qty;
+      if (order.pickedUp) entry.pickedUpQty += qty;
+      entry.totalAmount += Number(item.unitPrice || 0) * qty;
+    });
+  });
+
+  const summarySheet = ss.getSheetByName('PurchaseSummary');
+  if (!summarySheet) return;
+
+  if (summarySheet.getLastRow() > 1) {
+    summarySheet.getRange(2, 1, summarySheet.getLastRow() - 1, SHEET_SCHEMA.PurchaseSummary.length).clearContent();
+  }
+
+  const nowStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+  const rows = Object.keys(summaryMap).map(function (k) {
+    const r = summaryMap[k];
+    return [
+      r.productId,
+      r.productName,
+      r.size,
+      r.totalQty,
+      r.pickedUpQty,
+      r.totalQty - r.pickedUpQty,
+      r.totalAmount,
+      nowStr
+    ];
+  });
+
+  if (rows.length > 0) {
+    summarySheet.getRange(2, 1, rows.length, SHEET_SCHEMA.PurchaseSummary.length).setValues(rows);
+  }
+}
+
+function doGet(e) {
+  try {
+    const setup = setupSheetsIfNeeded();
+    const ss = setup.ss;
+    const action = (e && e.parameter && e.parameter.action) || 'list';
+
+    if (action === 'ping' || action === 'setup') {
+      return jsonResponse({
+        ok: true,
+        spreadsheetId: SPREADSHEET_ID,
+        createdSheets: setup.createdSheets,
+        sheets: Object.keys(SHEET_SCHEMA)
+      });
+    }
+
+    const orders = readAllOrders(ss);
+
+    if (action === 'track' && e.parameter.query) {
+      const q = String(e.parameter.query).trim().toUpperCase();
+      const found = orders.find(function (o) {
+        return o.orderId.toUpperCase() === q || o.studentId.toUpperCase() === q;
+      });
+      return jsonResponse({ ok: true, order: found || null });
+    }
+
+    return jsonResponse({ ok: true, orders: orders });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: err.message });
+  }
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+
+  try {
+    const setup = setupSheetsIfNeeded();
+    const ss = setup.ss;
+    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const action = body.action || '';
+
+    if (action === 'setup') {
+      rebuildPurchaseSummary(ss);
+      return jsonResponse({ ok: true, createdSheets: setup.createdSheets });
+    }
+
+    if (action === 'createOrder') {
+      const o = body.order;
+      if (!o || !o.orderId) {
+        return jsonResponse({ ok: false, error: 'Missing order data' });
+      }
+
+      const ordersSheet = ss.getSheetByName('Orders');
+      const itemsSheet = ss.getSheetByName('OrderItems');
+
+      const itemsSummary = (o.items || [])
+        .map(function (i) {
+          return i.name + ' (' + (i.size || '-') + ') x' + i.qty;
+        })
+        .join('; ');
+
+      const safeThumb = String(o.slipDataUrl || '').slice(0, 45000);
+
+      ordersSheet.appendRow([
+        o.orderId,
+        o.createdAt,
+        "'" + String(o.studentId || ''),
+        o.studentName,
+        o.year,
+        o.major,
+        "'" + String(o.phone || ''),
+        o.contact || '',
+        o.deliveryMethod,
+        o.pickupSlot,
+        itemsSummary,
+        JSON.stringify(o.items || []),
+        Number(o.total || 0),
+        Number(o.transferAmount || 0),
+        o.transferDatetime || '',
+        o.transferRef || '',
+        o.slipFileName || '',
+        safeThumb,
+        Number(o.statusStep || 2),
+        Boolean(o.pickedUp),
+        o.pickedUpAt || '',
+        o.pickedUpBy || ''
+      ]);
+
+      (o.items || []).forEach(function (item) {
+        const qty = Number(item.qty || 0);
+        const unit = Number(item.unitPrice || 0);
+        itemsSheet.appendRow([
+          o.orderId,
+          o.createdAt,
+          "'" + String(o.studentId || ''),
+          o.studentName,
+          item.productId || '',
+          item.name || '',
+          item.size || '-',
+          item.summary || '',
+          qty,
+          unit,
+          qty * unit,
+          Boolean(o.pickedUp)
+        ]);
+      });
+
+      rebuildPurchaseSummary(ss);
+      return jsonResponse({ ok: true, orderId: o.orderId });
+    }
+
+    if (action === 'updateStatus' || action === 'deductPickup') {
+      const targetId = String(body.orderId || '').trim().toUpperCase();
+      if (!targetId) {
+        return jsonResponse({ ok: false, error: 'Missing orderId' });
+      }
+
+      const ordersSheet = ss.getSheetByName('Orders');
+      const data = ordersSheet.getDataRange().getValues();
+      const headers = data[0];
+      const col = {};
+      headers.forEach(function (h, i) {
+        col[h] = i;
+      });
+
+      let updated = false;
+      for (let r = 1; r < data.length; r++) {
+        if (String(data[r][col.orderId]).toUpperCase() === targetId) {
+          if (action === 'updateStatus') {
+            ordersSheet.getRange(r + 1, col.statusStep + 1).setValue(Number(body.statusStep || 4));
+          } else if (action === 'deductPickup') {
+            ordersSheet.getRange(r + 1, col.statusStep + 1).setValue(4);
+            ordersSheet.getRange(r + 1, col.pickedUp + 1).setValue(true);
+            ordersSheet.getRange(r + 1, col.pickedUpAt + 1).setValue(body.pickedUpAt || '');
+            ordersSheet.getRange(r + 1, col.pickedUpBy + 1).setValue(body.pickedUpBy || '');
+          }
+          updated = true;
+          break;
+        }
+      }
+
+      if (updated && action === 'deductPickup') {
+        const itemsSheet = ss.getSheetByName('OrderItems');
+        const itemData = itemsSheet.getDataRange().getValues();
+        const itemHeaders = itemData[0];
+        const iOrderCol = itemHeaders.indexOf('orderId');
+        const iPickedCol = itemHeaders.indexOf('pickedUp');
+        if (iOrderCol >= 0 && iPickedCol >= 0) {
+          for (let r = 1; r < itemData.length; r++) {
+            if (String(itemData[r][iOrderCol]).toUpperCase() === targetId) {
+              itemsSheet.getRange(r + 1, iPickedCol + 1).setValue(true);
+            }
+          }
+        }
+      }
+
+      if (updated) {
+        rebuildPurchaseSummary(ss);
+      }
+
+      return jsonResponse({ ok: updated, orderId: targetId });
+    }
+
+    return jsonResponse({ ok: false, error: 'Unknown action' });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: err.message });
+  } finally {
+    lock.releaseLock();
+  }
+}

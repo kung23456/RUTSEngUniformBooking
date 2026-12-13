@@ -5,6 +5,12 @@
 
 const WEBSITE_URL = 'https://kung23456.github.io/RUTSEngUniformBooking/';
 
+const GOOGLE_SHEET_CONFIG = {
+  spreadsheetId: '1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw',
+  spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw/edit',
+  defaultAppsScriptUrl: ''
+};
+
 const ADMIN_CONFIG = {
   roleTitleTh: 'หัวหน้าสำนักงานคณบดีคณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย',
   roleTitleEn: 'Head of the Office of the Dean, Faculty of Engineering, RUTS',

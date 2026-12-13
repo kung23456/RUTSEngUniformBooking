@@ -388,10 +388,11 @@
         (o) => o.orderId.toUpperCase() === targetId || o.studentId.toUpperCase() === targetId
       );
       if (found) {
-        return { inScope: true, lines: buildOrderLookupReply(found, isEn) };
+        return { inScope: true, matchedIntent: 'order_lookup', lines: buildOrderLookupReply(found, isEn) };
       }
       return {
         inScope: true,
+        matchedIntent: 'order_lookup_not_found',
         lines: [
           isEn
             ? `No booking record found for "${idMatch[0]}". Sample IDs you can test: ENG-2570-0101, ENG-2570-0102, or 6901045123.`
@@ -421,14 +422,65 @@
     }
 
     if (bestRule && bestScore > 0) {
-      return { inScope: true, lines: bestRule.handler(isEn) };
+      return { inScope: true, matchedIntent: bestRule.id, lines: bestRule.handler(isEn) };
     }
 
     // 3. Strictly refuse out-of-scope questions
     return {
       inScope: false,
+      matchedIntent: 'out_of_scope',
       lines: [CHAT_COPY[isEn ? 'en' : 'th'].outOfScope]
     };
+  }
+
+  // ---------- Q&A Storage & Google Sheet Sync ----------
+  const CHAT_LOG_KEY = 'eng_gear_chat_logs_v1';
+
+  function loadChatLogs() {
+    try {
+      const raw = localStorage.getItem(CHAT_LOG_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveChatLogs(logs) {
+    try {
+      localStorage.setItem(CHAT_LOG_KEY, JSON.stringify((logs || []).slice(0, 500)));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  function recordChatInteraction(question, result, source) {
+    const { lang } = getContext();
+    const now = new Date();
+    const timestamp = `${now.toLocaleDateString('th-TH')} ${now.toTimeString().slice(0, 8)}`;
+    const entry = {
+      logId: `CHAT-${now.getTime().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
+      timestamp,
+      lang: lang === 'en' ? 'en' : 'th',
+      question,
+      answer: (result.lines || []).join('\n'),
+      matchedIntent: result.matchedIntent || 'unknown',
+      inScope: Boolean(result.inScope),
+      source: source || 'typed'
+    };
+
+    const logs = loadChatLogs();
+    logs.unshift(entry);
+    saveChatLogs(logs);
+
+    if (typeof window !== 'undefined' && window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
+      try {
+        window.EngSheetsSync.logChat(entry).catch(() => {});
+      } catch {
+        // Offline / fallback already saved locally
+      }
+    }
+    return entry;
   }
 
   // ---------- UI Controller ----------
@@ -510,13 +562,14 @@
     renderMessages();
   }
 
-  function sendUserQuery(text) {
+  function sendUserQuery(text, source = 'typed') {
     const trimmed = text.trim();
     if (!trimmed) return;
 
     appendMessage('user', [trimmed], false);
     const result = resolveBotAnswer(trimmed);
     appendMessage('bot', result.lines, !result.inScope);
+    recordChatInteraction(trimmed, result, source);
   }
 
   function toggleChatWindow(forceState) {
@@ -553,19 +606,22 @@
       if (!input) return;
       const val = input.value;
       input.value = '';
-      sendUserQuery(val);
+      sendUserQuery(val, 'typed');
     });
 
     document.getElementById('chatbotWindow')?.addEventListener('click', (e) => {
       const chip = e.target.closest('[data-chat-chip]');
       if (chip) {
-        sendUserQuery(chip.getAttribute('data-chat-chip'));
+        sendUserQuery(chip.getAttribute('data-chat-chip'), 'chip');
       }
     });
   }
 
   window.EngChatbot = {
     init: initChatbot,
-    syncLanguage: syncChatbotLanguage
+    syncLanguage: syncChatbotLanguage,
+    getLogs: loadChatLogs,
+    setLogs: saveChatLogs,
+    clearStoredLogs: () => saveChatLogs([])
   };
 })();

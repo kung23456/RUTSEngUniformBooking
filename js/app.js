@@ -1936,6 +1936,63 @@
           </table>
         </div>
       </div>
+
+      <!-- 4. Chatbot Q&A Logs -->
+      <div class="admin-section no-print">
+        <div class="admin-section-header">
+          <div>
+            <h4 style="color:var(--secondary);">${isEn ? '4. Chatbot Q&A Logs' : '4. ระบบเก็บข้อมูลการถาม–ตอบ Chatbot (ChatLogs)'}</h4>
+            <p style="font-size:0.8rem;color:var(--text-muted);">${
+              isEn
+                ? 'Automatically logs every question and bot answer to localStorage and Google Sheet (ChatLogs tab).'
+                : 'บันทึกทุกคำถามและคำตอบของ Chatbot อัตโนมัติลงในเครื่องและ Google Sheet (ชีต ChatLogs)'
+            }</p>
+          </div>
+          <div class="admin-toolbar">
+            ${
+              sheetConnected
+                ? `<button type="button" id="adminSyncChatLogsBtn" class="btn btn-outline btn-sm">${isEn ? 'Sync ChatLogs' : 'ซิงก์ประวัติแชทจาก Sheet'}</button>`
+                : ''
+            }
+            <button type="button" id="adminExportChatBtn" class="btn btn-primary btn-sm">${isEn ? 'Download ChatLogs (CSV)' : 'โหลดประวัติแชท (CSV)'}</button>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:300px;overflow-y:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>${isEn ? 'Time' : 'วัน–เวลา'}</th>
+                <th>${isEn ? 'Lang' : 'ภาษา'}</th>
+                <th>${isEn ? 'Question' : 'คำถาม'}</th>
+                <th>${isEn ? 'Answer' : 'คำตอบ'}</th>
+                <th>${isEn ? 'Intent / Scope' : 'หมวดหมู่ / ขอบเขต'}</th>
+              </tr>
+            </thead>
+            <tbody>${
+              (window.EngChatbot?.getLogs ? window.EngChatbot.getLogs() : [])
+                .slice(0, 30)
+                .map(
+                  (c) => `
+                  <tr>
+                    <td class="mono" style="font-size:0.75rem;white-space:nowrap;">${escapeHtml(c.timestamp)}</td>
+                    <td class="mono">${escapeHtml(String(c.lang || 'th').toUpperCase())}</td>
+                    <td style="font-size:0.82rem;"><strong>${escapeHtml(c.question)}</strong></td>
+                    <td style="font-size:0.78rem;color:var(--text-muted);max-width:340px;">${escapeHtml(
+                      String(c.answer || '').slice(0, 140) + (String(c.answer || '').length > 140 ? '...' : '')
+                    )}</td>
+                    <td>
+                      <span class="badge ${c.inScope ? 'badge-success' : 'badge-accent'}">${escapeHtml(
+                        c.inScope ? c.matchedIntent || 'in-scope' : 'out-of-scope'
+                      )}</span>
+                    </td>
+                  </tr>`
+                )
+                .join('') ||
+              `<tr><td colspan="5" style="text-align:center;">${isEn ? 'No chatbot Q&A logs yet.' : 'ยังไม่มีประวัติการถาม–ตอบใน Chatbot'}</td></tr>`
+            }</tbody>
+          </table>
+        </div>
+      </div>
     `;
 
     bindAdminDashboardEvents();
@@ -2066,6 +2123,50 @@
     });
 
     document.getElementById('adminPrintBtn')?.addEventListener('click', () => window.print());
+
+    document.getElementById('adminExportChatBtn')?.addEventListener('click', () => {
+      const logs = window.EngChatbot?.getLogs ? window.EngChatbot.getLogs() : [];
+      const rows = logs.map((c) => [
+        c.logId,
+        c.timestamp,
+        c.lang,
+        c.question,
+        c.answer,
+        c.matchedIntent,
+        c.inScope ? 'ในขอบเขตเว็บ' : 'นอกขอบเขตเว็บ',
+        c.source || 'typed'
+      ]);
+      downloadCsv(
+        'ruts-eng-chat-logs.csv',
+        ['รหัสบันทึก', 'วันเวลา', 'ภาษา', 'คำถาม', 'คำตอบ', 'หมวดหมู่', 'ขอบเขต', 'ช่องทาง'],
+        rows
+      );
+      showToast(state.lang === 'en' ? 'Downloaded Chatbot Q&A logs CSV' : 'ดาวน์โหลดประวัติการถาม–ตอบ Chatbot (CSV) แล้ว');
+    });
+
+    document.getElementById('adminSyncChatLogsBtn')?.addEventListener('click', async () => {
+      if (!window.EngSheetsSync || !window.EngSheetsSync.isConfigured()) return;
+      try {
+        const res = await window.EngSheetsSync.fetchChatLogs();
+        if (res && res.ok && Array.isArray(res.chatLogs)) {
+          window.EngChatbot?.setLogs?.(res.chatLogs);
+          renderAdminDashboard();
+          showToast(
+            state.lang === 'en'
+              ? `Synced ${res.chatLogs.length} chat logs from Google Sheet`
+              : `ซิงก์ประวัติแชท ${res.chatLogs.length} รายการจาก Google Sheet แล้ว`
+          );
+        } else {
+          showToast((res && res.error) || 'Failed to sync ChatLogs');
+        }
+      } catch {
+        showToast(
+          state.lang === 'en'
+            ? 'Could not sync ChatLogs (make sure Code.gs is redeployed)'
+            : 'ไม่สามารถซิงก์ ChatLogs ได้ (โปรดอัปเดตและ Deploy Code.gs เวอร์ชันใหม่)'
+        );
+      }
+    });
 
     document.getElementById('adminPickupForm')?.addEventListener('submit', (e) => {
       e.preventDefault();

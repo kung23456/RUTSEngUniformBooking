@@ -65,6 +65,16 @@ const SHEET_SCHEMA = {
     'remainingQty',
     'totalAmount',
     'updatedAt'
+  ],
+  ChatLogs: [
+    'logId',
+    'timestamp',
+    'lang',
+    'question',
+    'answer',
+    'matchedIntent',
+    'inScope',
+    'source'
   ]
 };
 
@@ -236,6 +246,35 @@ function rebuildPurchaseSummary(ss) {
   }
 }
 
+function readChatLogs(ss) {
+  const sheet = ss.getSheetByName('ChatLogs');
+  if (!sheet || sheet.getLastRow() <= 1) return [];
+
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0];
+  const idx = {};
+  headers.forEach(function (h, i) {
+    idx[h] = i;
+  });
+
+  const logs = [];
+  for (let r = 1; r < values.length; r++) {
+    const row = values[r];
+    if (!row[idx.logId]) continue;
+    logs.push({
+      logId: String(row[idx.logId] || ''),
+      timestamp: String(row[idx.timestamp] || ''),
+      lang: String(row[idx.lang] || 'th'),
+      question: String(row[idx.question] || ''),
+      answer: String(row[idx.answer] || ''),
+      matchedIntent: String(row[idx.matchedIntent] || ''),
+      inScope: row[idx.inScope] === true || String(row[idx.inScope]).toUpperCase() === 'TRUE',
+      source: String(row[idx.source] || 'typed')
+    });
+  }
+  return logs.reverse();
+}
+
 function doGet(e) {
   try {
     const setup = setupSheetsIfNeeded();
@@ -249,6 +288,10 @@ function doGet(e) {
         createdSheets: setup.createdSheets,
         sheets: Object.keys(SHEET_SCHEMA)
       });
+    }
+
+    if (action === 'chatLogs') {
+      return jsonResponse({ ok: true, chatLogs: readChatLogs(ss) });
     }
 
     const orders = readAllOrders(ss);
@@ -377,6 +420,25 @@ function doPost(e) {
 
       rebuildPurchaseSummary(ss);
       return jsonResponse({ ok: true, orderId: o.orderId });
+    }
+
+    if (action === 'logChat') {
+      const c = body.entry;
+      if (!c || !c.question) {
+        return jsonResponse({ ok: false, error: 'Missing chat log entry' });
+      }
+      const chatSheet = ss.getSheetByName('ChatLogs');
+      chatSheet.appendRow([
+        c.logId || 'CHAT-' + new Date().getTime(),
+        c.timestamp || '',
+        c.lang || 'th',
+        String(c.question || '').slice(0, 5000),
+        String(c.answer || '').slice(0, 15000),
+        c.matchedIntent || '',
+        Boolean(c.inScope),
+        c.source || 'typed'
+      ]);
+      return jsonResponse({ ok: true, logId: c.logId });
     }
 
     if (action === 'updateStatus' || action === 'deductPickup') {

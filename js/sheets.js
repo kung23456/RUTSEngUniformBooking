@@ -79,6 +79,13 @@
     return requestWithTimeout(`${url}${sep}action=checkSlip&hash=${encodeURIComponent(hash)}`, { method: 'GET' });
   }
 
+  async function fetchChatLogs() {
+    const url = getAppsScriptUrl();
+    if (!isConfigured()) return { ok: false, skipped: true };
+    const sep = url.includes('?') ? '&' : '?';
+    return requestWithTimeout(`${url}${sep}action=chatLogs`, { method: 'GET' });
+  }
+
   async function postAction(payload) {
     const url = getAppsScriptUrl();
     if (!isConfigured()) return { ok: false, skipped: true };
@@ -97,6 +104,8 @@
     fetchOrders,
     trackOrder,
     checkSlipHash,
+    fetchChatLogs,
+    logChat: (entry) => postAction({ action: 'logChat', entry }),
     createOrder: (order) => postAction({ action: 'createOrder', order }),
     updateStatus: (orderId, statusStep) => postAction({ action: 'updateStatus', orderId, statusStep }),
     deductPickup: (orderId, pickedUpAt, pickedUpBy) =>

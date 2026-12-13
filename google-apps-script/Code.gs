@@ -75,6 +75,19 @@ const SHEET_SCHEMA = {
     'matchedIntent',
     'inScope',
     'source'
+  ],
+  Inventory: [
+    'skuKey',
+    'productId',
+    'productName',
+    'size',
+    'preparedStock',
+    'reservedQty',
+    'pickedUpQty',
+    'remainingStock',
+    'restockNeeded',
+    'alertStatus',
+    'updatedAt'
   ]
 };
 
@@ -275,6 +288,127 @@ function readChatLogs(ss) {
   return logs.reverse();
 }
 
+function readInventoryMap(ss) {
+  const sheet = ss.getSheetByName('Inventory');
+  const map = {};
+  if (!sheet || sheet.getLastRow() <= 1) return map;
+
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0];
+  const skuIdx = headers.indexOf('skuKey');
+  const stockIdx = headers.indexOf('preparedStock');
+  if (skuIdx < 0 || stockIdx < 0) return map;
+
+  for (let r = 1; r < values.length; r++) {
+    const key = String(values[r][skuIdx] || '').trim();
+    if (key) {
+      map[key] = Number(values[r][stockIdx] || 0);
+    }
+  }
+  return map;
+}
+
+function rebuildInventorySheet(ss, overrideItems) {
+  const invSheet = ss.getSheetByName('Inventory');
+  if (!invSheet) return;
+
+  const existingStockMap = readInventoryMap(ss);
+  const orders = readAllOrders(ss);
+  const orderStats = {};
+
+  orders.forEach(function (order) {
+    (order.items || []).forEach(function (item) {
+      const size = item.size || '-';
+      const key = (item.productId || item.name) + '::' + size;
+      if (!orderStats[key]) {
+        orderStats[key] = {
+          productId: item.productId || '',
+          productName: item.name || '',
+          size: size,
+          reservedQty: 0,
+          pickedUpQty: 0
+        };
+      }
+      const q = Number(item.qty || 0);
+      orderStats[key].reservedQty += q;
+      if (order.pickedUp) orderStats[key].pickedUpQty += q;
+    });
+  });
+
+  const catalogKeys = {};
+  if (Array.isArray(overrideItems)) {
+    overrideItems.forEach(function (it) {
+      catalogKeys[it.skuKey] = it;
+      existingStockMap[it.skuKey] = Number(it.preparedStock || 0);
+    });
+  } else if (invSheet.getLastRow() > 1) {
+    const values = invSheet.getDataRange().getValues();
+    const h = values[0];
+    const iKey = h.indexOf('skuKey');
+    const iPid = h.indexOf('productId');
+    const iName = h.indexOf('productName');
+    const iSize = h.indexOf('size');
+    for (let r = 1; r < values.length; r++) {
+      const k = String(values[r][iKey] || '').trim();
+      if (k) {
+        catalogKeys[k] = {
+          skuKey: k,
+          productId: String(values[r][iPid] || ''),
+          productName: String(values[r][iName] || ''),
+          size: String(values[r][iSize] || '-')
+        };
+      }
+    }
+  }
+
+  Object.keys(orderStats).forEach(function (k) {
+    if (!catalogKeys[k]) {
+      catalogKeys[k] = {
+        skuKey: k,
+        productId: orderStats[k].productId,
+        productName: orderStats[k].productName,
+        size: orderStats[k].size
+      };
+    }
+  });
+
+  if (invSheet.getLastRow() > 1) {
+    invSheet.getRange(2, 1, invSheet.getLastRow() - 1, SHEET_SCHEMA.Inventory.length).clearContent();
+  }
+
+  const nowStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+  const rows = Object.keys(catalogKeys).map(function (k) {
+    const meta = catalogKeys[k];
+    const stats = orderStats[k] || { reservedQty: 0, pickedUpQty: 0 };
+    const prepared = Number(existingStockMap[k] || 0);
+    const remaining = prepared - stats.reservedQty;
+    const restockNeeded = remaining < 0 ? Math.abs(remaining) : 0;
+    const alertStatus =
+      restockNeeded > 0
+        ? 'ต้องสั่งของเพิ่ม (' + restockNeeded + ')'
+        : remaining <= 5
+          ? 'ใกล้หมด (เหลือ ' + remaining + ')'
+          : 'เพียงพอ';
+    return [
+      k,
+      meta.productId,
+      meta.productName,
+      meta.size,
+      prepared,
+      stats.reservedQty,
+      stats.pickedUpQty,
+      remaining,
+      restockNeeded,
+      alertStatus,
+      nowStr
+    ];
+  });
+
+  if (rows.length > 0) {
+    invSheet.getRange(2, 1, rows.length, SHEET_SCHEMA.Inventory.length).setValues(rows);
+  }
+}
+
 function doGet(e) {
   try {
     const setup = setupSheetsIfNeeded();
@@ -292,6 +426,10 @@ function doGet(e) {
 
     if (action === 'chatLogs') {
       return jsonResponse({ ok: true, chatLogs: readChatLogs(ss) });
+    }
+
+    if (action === 'inventory') {
+      return jsonResponse({ ok: true, stockMap: readInventoryMap(ss) });
     }
 
     const orders = readAllOrders(ss);
@@ -419,7 +557,17 @@ function doPost(e) {
       });
 
       rebuildPurchaseSummary(ss);
+      rebuildInventorySheet(ss, null);
       return jsonResponse({ ok: true, orderId: o.orderId });
+    }
+
+    if (action === 'saveInventory') {
+      const items = body.items;
+      if (!Array.isArray(items)) {
+        return jsonResponse({ ok: false, error: 'Missing inventory items array' });
+      }
+      rebuildInventorySheet(ss, items);
+      return jsonResponse({ ok: true, count: items.length });
     }
 
     if (action === 'logChat') {
@@ -488,6 +636,7 @@ function doPost(e) {
 
       if (updated) {
         rebuildPurchaseSummary(ss);
+        rebuildInventorySheet(ss, null);
       }
 
       return jsonResponse({ ok: updated, orderId: targetId });

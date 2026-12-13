@@ -86,6 +86,13 @@
     return requestWithTimeout(`${url}${sep}action=chatLogs`, { method: 'GET' });
   }
 
+  async function fetchInventory() {
+    const url = getAppsScriptUrl();
+    if (!isConfigured()) return { ok: false, skipped: true };
+    const sep = url.includes('?') ? '&' : '?';
+    return requestWithTimeout(`${url}${sep}action=inventory`, { method: 'GET' });
+  }
+
   async function postAction(payload) {
     const url = getAppsScriptUrl();
     if (!isConfigured()) return { ok: false, skipped: true };
@@ -105,6 +112,8 @@
     trackOrder,
     checkSlipHash,
     fetchChatLogs,
+    fetchInventory,
+    saveInventory: (items) => postAction({ action: 'saveInventory', items }),
     logChat: (entry) => postAction({ action: 'logChat', entry }),
     createOrder: (order) => postAction({ action: 'createOrder', order }),
     updateStatus: (orderId, statusStep) => postAction({ action: 'updateStatus', orderId, statusStep }),

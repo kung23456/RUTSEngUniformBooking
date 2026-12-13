@@ -9,6 +9,7 @@
   const STORAGE_KEYS = {
     CART: 'eng_gear_cart_v3',
     ORDERS: 'eng_gear_orders_v5',
+    STOCK: 'eng_gear_stock_v1',
     THEME: 'eng_gear_theme_v1',
     LANG: 'eng_gear_lang_v1'
   };
@@ -41,6 +42,7 @@
     searchQuery: '',
     cart: loadStorage(STORAGE_KEYS.CART, []),
     orders: loadStorage(STORAGE_KEYS.ORDERS, INITIAL_SAMPLE_ORDERS),
+    stockMap: loadStorage(STORAGE_KEYS.STOCK, {}),
     selectedProduct: null,
     modalOptions: {},
     pendingDraft: null,
@@ -1608,18 +1610,27 @@
   async function syncOrdersFromGoogleSheet(showFeedback = false) {
     if (!window.EngSheetsSync || !window.EngSheetsSync.isConfigured()) return;
     try {
-      const res = await window.EngSheetsSync.fetchOrders();
-      if (res && res.ok && Array.isArray(res.orders)) {
-        state.orders = res.orders;
+      const [ordersRes, invRes] = await Promise.all([
+        window.EngSheetsSync.fetchOrders(),
+        window.EngSheetsSync.fetchInventory().catch(() => null)
+      ]);
+      if (ordersRes && ordersRes.ok && Array.isArray(ordersRes.orders)) {
+        state.orders = ordersRes.orders;
         saveStorage(STORAGE_KEYS.ORDERS, state.orders);
-        if (state.adminAuthenticated) renderAdminDashboard();
-        if (showFeedback) {
-          showToast(
-            state.lang === 'en'
-              ? `Synced ${res.orders.length} orders from Google Sheet`
-              : `ซิงก์ข้อมูล ${res.orders.length} รายการจาก Google Sheet แล้ว`
-          );
+      }
+      if (invRes && invRes.ok && invRes.stockMap && typeof invRes.stockMap === 'object') {
+        if (Object.keys(invRes.stockMap).length > 0) {
+          state.stockMap = { ...state.stockMap, ...invRes.stockMap };
+          saveStorage(STORAGE_KEYS.STOCK, state.stockMap);
         }
+      }
+      if (state.adminAuthenticated) renderAdminDashboard();
+      if (showFeedback && ordersRes && ordersRes.ok) {
+        showToast(
+          state.lang === 'en'
+            ? `Synced ${ordersRes.orders.length} orders & inventory from Google Sheet`
+            : `ซิงก์ข้อมูล ${ordersRes.orders.length} รายการและสต๊อกสินค้าจาก Google Sheet แล้ว`
+        );
       }
     } catch {
       if (showFeedback) {
@@ -1670,30 +1681,59 @@
     }
   }
 
-  function buildPurchaseSummary() {
-    const map = new Map();
+  function getAllInventorySkus() {
+    const skus = [];
+    PRODUCT_CATALOG.forEach((p) => {
+      const sizes = p.variants && Array.isArray(p.variants.sizes) && p.variants.sizes.length ? p.variants.sizes : ['-'];
+      sizes.forEach((sz) => {
+        skus.push({
+          skuKey: `${p.id}::${sz}`,
+          productId: p.id,
+          code: p.code,
+          nameTh: p.nameTh,
+          nameEn: p.nameEn,
+          size: sz
+        });
+      });
+    });
+    return skus;
+  }
+
+  function computeInventoryReport() {
+    const skus = getAllInventorySkus();
+    const orderStats = {};
+
     state.orders.forEach((order) => {
       (order.items || []).forEach((item) => {
         const sizeLabel = item.size || '-';
         const key = `${item.productId || item.name}::${sizeLabel}`;
-        if (!map.has(key)) {
-          map.set(key, {
-            productId: item.productId || '',
-            nameTh: item.name,
-            nameEn: item.nameEn || item.name,
-            size: sizeLabel,
-            totalQty: 0,
-            pickedUpQty: 0,
-            totalAmount: 0
-          });
+        if (!orderStats[key]) {
+          orderStats[key] = { reservedQty: 0, pickedUpQty: 0, totalAmount: 0 };
         }
-        const entry = map.get(key);
-        entry.totalQty += Number(item.qty || 0);
-        if (order.pickedUp) entry.pickedUpQty += Number(item.qty || 0);
-        entry.totalAmount += Number(item.unitPrice || 0) * Number(item.qty || 0);
+        const qty = Number(item.qty || 0);
+        orderStats[key].reservedQty += qty;
+        if (order.pickedUp) orderStats[key].pickedUpQty += qty;
+        orderStats[key].totalAmount += Number(item.unitPrice || 0) * qty;
       });
     });
-    return Array.from(map.values()).sort((a, b) => a.nameTh.localeCompare(b.nameTh, 'th'));
+
+    return skus.map((sku) => {
+      const stats = orderStats[sku.skuKey] || { reservedQty: 0, pickedUpQty: 0, totalAmount: 0 };
+      const preparedStock = Math.max(0, Number(state.stockMap[sku.skuKey] ?? 0));
+      const remainingStock = preparedStock - stats.reservedQty;
+      const restockNeeded = remainingStock < 0 ? Math.abs(remainingStock) : 0;
+      const status = restockNeeded > 0 ? 'shortage' : remainingStock <= 5 ? 'low' : 'ok';
+      return {
+        ...sku,
+        preparedStock,
+        reservedQty: stats.reservedQty,
+        pickedUpQty: stats.pickedUpQty,
+        totalAmount: stats.totalAmount,
+        remainingStock,
+        restockNeeded,
+        status
+      };
+    });
   }
 
   function downloadCsv(filename, headers, rows) {
@@ -1735,20 +1775,76 @@
     const pickedUpCount = state.orders.filter((o) => o.pickedUp).length;
     const pendingPickupCount = totalOrders - pickedUpCount;
 
-    const summaryRows = buildPurchaseSummary();
-    const summaryTableRows = summaryRows
-      .map(
-        (r) => `
-        <tr>
-          <td><strong>${escapeHtml(isEn ? r.nameEn : r.nameTh)}</strong></td>
-          <td class="mono">${escapeHtml(r.size)}</td>
-          <td class="mono"><strong>${r.totalQty}</strong></td>
-          <td class="mono">${r.pickedUpQty}</td>
-          <td class="mono">${r.totalQty - r.pickedUpQty}</td>
-          <td class="mono" style="text-align:right;">${formatBaht(r.totalAmount)}</td>
-        </tr>
-      `
-      )
+    const inventoryRows = computeInventoryReport();
+    const shortageItems = inventoryRows.filter((r) => r.restockNeeded > 0);
+    const totalPrepared = inventoryRows.reduce((s, r) => s + r.preparedStock, 0);
+    const totalReservedUnits = inventoryRows.reduce((s, r) => s + r.reservedQty, 0);
+
+    const stockAlertHtml =
+      shortageItems.length > 0
+        ? `
+        <div id="adminStockAlertBanner" class="admin-stock-alert">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+            <div>
+              <strong>⚠ ${
+                isEn
+                  ? `Stock Shortage Alert! ${shortageItems.length} item(s) have reservations exceeding prepared stock — please order more to replenish:`
+                  : `แจ้งเตือนสต๊อกสินค้าไม่พอ! พบ ${shortageItems.length} รายการที่มียอดสั่งจองเกินกว่าสต๊อกที่มีอยู่ กรุณาสั่งของเพิ่มเพื่อเติมสต๊อก:`
+              }</strong>
+            </div>
+            <button type="button" id="adminExportRestockBtn" class="btn btn-primary btn-sm no-print" style="background:#dc2626;">
+              ${isEn ? 'Download Restock List (CSV)' : 'โหลดรายการต้องสั่งเพิ่ม (CSV)'}
+            </button>
+          </div>
+          <ul style="padding-left:18px;margin:0;">
+            ${shortageItems
+              .map(
+                (r) =>
+                  `<li><strong>${escapeHtml(isEn ? r.nameEn : r.nameTh)}</strong> (${isEn ? 'Size' : 'ไซส์'} <span class="mono">${escapeHtml(r.size)}</span>): ${
+                    isEn
+                      ? `Prepared ${r.preparedStock}, Reserved ${r.reservedQty} → <strong>Order +${r.restockNeeded} more</strong>`
+                      : `เตรียมไว้ ${r.preparedStock} • จองเข้ามา ${r.reservedQty} → <strong>ต้องสั่งเพิ่ม ${r.restockNeeded} ชิ้น</strong>`
+                  }</li>`
+              )
+              .join('')}
+          </ul>
+        </div>`
+        : `
+        <div id="adminStockAlertBanner" class="admin-stock-ok">
+          <strong>✓ ${
+            isEn
+              ? 'All product stock levels are sufficient for current reservations.'
+              : 'สต๊อกสินค้าทุกรายการเพียงพอต่อยอดสั่งจองในระบบขณะนี้'
+          }</strong>
+        </div>`;
+
+    const inventoryTableRows = inventoryRows
+      .map((r) => {
+        const rowClass = r.restockNeeded > 0 ? 'stock-row-shortage' : '';
+        const statusBadge =
+          r.status === 'shortage'
+            ? `<span class="badge" style="background:var(--danger-bg);color:var(--danger);">⚠ ${
+                isEn ? `Order +${r.restockNeeded}` : `เกินสต๊อก! สั่งเพิ่ม ${r.restockNeeded}`
+              }</span>`
+            : r.status === 'low'
+              ? `<span class="badge badge-accent">${isEn ? `Low (${r.remainingStock} left)` : `ใกล้หมด (เหลือ ${r.remainingStock})`}</span>`
+              : `<span class="badge badge-success">✓ ${isEn ? `OK (${r.remainingStock} left)` : `เพียงพอ (เหลือ ${r.remainingStock})`}</span>`;
+
+        return `
+          <tr class="${rowClass}">
+            <td class="mono" style="font-size:0.78rem;">${escapeHtml(r.code)}</td>
+            <td><strong>${escapeHtml(isEn ? r.nameEn : r.nameTh)}</strong></td>
+            <td class="mono">${escapeHtml(r.size)}</td>
+            <td class="no-print">
+              <input type="number" min="0" max="99999" class="stock-input-cell" data-stock-input="${escapeHtml(r.skuKey)}" value="${r.preparedStock}" aria-label="Stock ${escapeHtml(r.skuKey)}" />
+            </td>
+            <td class="mono"><strong>${r.reservedQty}</strong></td>
+            <td class="mono">${r.pickedUpQty}</td>
+            <td class="mono" style="font-weight:700;color:${r.remainingStock < 0 ? 'var(--danger)' : 'var(--success)'};">${r.remainingStock}</td>
+            <td>${statusBadge}</td>
+          </tr>
+        `;
+      })
       .join('');
 
     const filteredOrders = state.orders.filter((o) => {
@@ -1853,41 +1949,50 @@
           <div class="admin-kpi-lbl">${isEn ? 'Total Amount' : 'ยอดรวมทั้งหมด'}</div>
         </div>
         <div class="admin-kpi-card">
-          <div class="admin-kpi-val">${pendingPickupCount}</div>
-          <div class="admin-kpi-lbl">${isEn ? 'Pending Pickup' : 'รอรับ / ยังไม่เบิก'}</div>
+          <div class="admin-kpi-val">${totalPrepared} / ${totalReservedUnits}</div>
+          <div class="admin-kpi-lbl">${isEn ? 'Prepared / Reserved Units' : 'สต๊อกเตรียมไว้ / ตัดจ่ายยอดจอง'}</div>
         </div>
         <div class="admin-kpi-card">
-          <div class="admin-kpi-val" style="color:var(--success);">${pickedUpCount}</div>
-          <div class="admin-kpi-lbl">${isEn ? 'Picked Up (Deducted)' : 'เบิกของ/ตัดระบบแล้ว'}</div>
+          <div class="admin-kpi-val" style="color:${shortageItems.length > 0 ? 'var(--danger)' : 'var(--success)'};">${shortageItems.length}</div>
+          <div class="admin-kpi-lbl">${isEn ? 'SKUs Needing Restock' : 'รายการที่ต้องสั่งเพิ่ม'}</div>
         </div>
       </div>
 
-      <!-- 1. Purchase Order Summary & Download -->
+      ${stockAlertHtml}
+
+      <!-- 1. Stock Preparation, Auto Deduction & Restock Alerts (All 23 SKUs) -->
       <div class="admin-section">
         <div class="admin-section-header">
           <div>
-            <h4 style="color:var(--secondary);">${isEn ? '1. Order Summary for Purchasing (By Item & Size)' : '1. สรุปยอดสั่งจองรวมแยกตามสินค้าและไซส์ (สำหรับนำไปสั่งของ)'}</h4>
-            <p style="font-size:0.8rem;color:var(--text-muted);">${isEn ? 'Download CSV (Excel Thai UTF-8) or print summary for production/procurement.' : 'ดาวน์โหลดไฟล์ CSV (เปิดใน Excel ได้ทันที) หรือพิมพ์เอกสารสรุปยอดเพื่อสั่งผลิต/สั่งของ'}</p>
+            <h4 style="color:var(--secondary);">${isEn ? '1. Inventory Preparation, Reservation Deduction & Restock Alerts (All Items)' : '1. เตรียมสต๊อกสินค้า ตัดจ่ายอัตโนมัติ & แจ้งเตือนสั่งของเพิ่ม (สินค้าทุกรายการ)'}</h4>
+            <p style="font-size:0.8rem;color:var(--text-muted);">${
+              isEn
+                ? 'Enter prepared stock per item/size and click Save. Stock deducts automatically as reservations arrive and alerts when orders exceed stock.'
+                : 'กรอกจำนวนสต๊อกที่เตรียมไว้แล้วกด "บันทึกสต๊อก" ระบบจะตัดจ่ายตามยอดสั่งจองที่เข้ามาและแจ้งเตือนทันทีเมื่อยอดจองเกินสต๊อก'
+            }</p>
           </div>
           <div class="admin-toolbar no-print">
-            <button type="button" id="adminExportSummaryBtn" class="btn btn-primary btn-sm">${isEn ? 'Download Purchase Summary (CSV)' : 'โหลดสรุปยอดสั่งของ (CSV)'}</button>
+            <button type="button" id="adminSaveStockBtn" class="btn btn-accent btn-sm">${isEn ? 'Save Prepared Stock' : 'บันทึกสต๊อกที่เตรียมไว้'}</button>
+            <button type="button" id="adminExportSummaryBtn" class="btn btn-primary btn-sm">${isEn ? 'Download Inventory (CSV)' : 'โหลดรายงานสต๊อก (CSV)'}</button>
             <button type="button" id="adminExportOrdersBtn" class="btn btn-outline btn-sm">${isEn ? 'Download All Orders (CSV)' : 'โหลดใบสั่งจองทั้งหมด (CSV)'}</button>
             <button type="button" id="adminPrintBtn" class="btn btn-ghost btn-sm">${isEn ? 'Print' : 'พิมพ์สรุปยอด'}</button>
           </div>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap" style="max-height:380px;overflow-y:auto;">
           <table class="data-table">
             <thead>
               <tr>
-                <th>${isEn ? 'Item' : 'รายการสินค้า'}</th>
+                <th>${isEn ? 'Code' : 'รหัส'}</th>
+                <th>${isEn ? 'Product' : 'รายการสินค้า'}</th>
                 <th>${isEn ? 'Size' : 'ไซส์'}</th>
-                <th>${isEn ? 'Total Qty' : 'จำนวนสั่งจองรวม'}</th>
-                <th>${isEn ? 'Deducted' : 'เบิกแล้ว'}</th>
-                <th>${isEn ? 'Remaining' : 'คงเหลือรอเบิก'}</th>
-                <th style="text-align:right;">${isEn ? 'Subtotal' : 'มูลค่ารวม'}</th>
+                <th class="no-print">${isEn ? 'Prepared Stock' : 'สต๊อกเตรียมไว้'}</th>
+                <th>${isEn ? 'Reserved (Deducted)' : 'ตัดจ่ายยอดจอง'}</th>
+                <th>${isEn ? 'Picked Up' : 'เบิกส่งมอบแล้ว'}</th>
+                <th>${isEn ? 'Remaining' : 'คงเหลือสุทธิ'}</th>
+                <th>${isEn ? 'Alert Status' : 'สถานะ / สั่งเพิ่ม'}</th>
               </tr>
             </thead>
-            <tbody>${summaryTableRows || `<tr><td colspan="6" style="text-align:center;">${isEn ? 'No order data' : 'ยังไม่มีข้อมูลสั่งจอง'}</td></tr>`}</tbody>
+            <tbody>${inventoryTableRows}</tbody>
           </table>
         </div>
       </div>
@@ -2082,21 +2187,87 @@
       document.getElementById('adminPasswordInput').value = '';
     });
 
-    document.getElementById('adminExportSummaryBtn')?.addEventListener('click', () => {
-      const rows = buildPurchaseSummary().map((r) => [
+    document.getElementById('adminSaveStockBtn')?.addEventListener('click', async () => {
+      const inputs = dash.querySelectorAll('[data-stock-input]');
+      inputs.forEach((inp) => {
+        const key = inp.getAttribute('data-stock-input');
+        const val = Math.max(0, Math.floor(Number(inp.value) || 0));
+        state.stockMap[key] = val;
+      });
+      saveStorage(STORAGE_KEYS.STOCK, state.stockMap);
+      const report = computeInventoryReport();
+      const shortages = report.filter((r) => r.restockNeeded > 0);
+      renderAdminDashboard();
+
+      if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
+        try {
+          await window.EngSheetsSync.saveInventory(
+            report.map((r) => ({
+              skuKey: r.skuKey,
+              productId: r.productId,
+              productName: r.nameTh,
+              size: r.size,
+              preparedStock: r.preparedStock
+            }))
+          );
+        } catch {
+          // Saved locally in localStorage
+        }
+      }
+
+      if (shortages.length > 0) {
+        showToast(
+          state.lang === 'en'
+            ? `Stock saved! Alert: ${shortages.length} item(s) still need restocking.`
+            : `บันทึกสต๊อกแล้ว! แจ้งเตือน: ยังมี ${shortages.length} รายการที่ยอดจองเกินสต๊อก ต้องสั่งเพิ่ม`
+        );
+      } else {
+        showToast(
+          state.lang === 'en'
+            ? 'Prepared stock saved! All items are sufficient.'
+            : 'บันทึกสต๊อกที่เตรียมไว้เรียบร้อย สินค้าทุกรายการเพียงพอ'
+        );
+      }
+    });
+
+    document.getElementById('adminExportRestockBtn')?.addEventListener('click', () => {
+      const shortages = computeInventoryReport().filter((r) => r.restockNeeded > 0);
+      const rows = shortages.map((r) => [
+        r.code,
         r.nameTh,
         r.size,
-        r.totalQty,
+        r.preparedStock,
+        r.reservedQty,
+        r.remainingStock,
+        r.restockNeeded
+      ]);
+      downloadCsv(
+        'ruts-eng-restock-alert.csv',
+        ['รหัส', 'รายการสินค้า', 'ไซส์', 'สต๊อกเตรียมไว้', 'ยอดจองตัดจ่าย', 'คงเหลือสุทธิ', 'จำนวนที่ต้องสั่งเพิ่ม'],
+        rows
+      );
+      showToast(state.lang === 'en' ? 'Downloaded restock alert CSV' : 'ดาวน์โหลดรายการที่ต้องสั่งเพิ่ม (CSV) แล้ว');
+    });
+
+    document.getElementById('adminExportSummaryBtn')?.addEventListener('click', () => {
+      const rows = computeInventoryReport().map((r) => [
+        r.code,
+        r.nameTh,
+        r.size,
+        r.preparedStock,
+        r.reservedQty,
         r.pickedUpQty,
-        r.totalQty - r.pickedUpQty,
+        r.remainingStock,
+        r.restockNeeded,
+        r.restockNeeded > 0 ? `ต้องสั่งเพิ่ม ${r.restockNeeded}` : r.remainingStock <= 5 ? 'ใกล้หมด' : 'เพียงพอ',
         r.totalAmount
       ]);
       downloadCsv(
-        'ruts-eng-purchase-summary.csv',
-        ['รายการสินค้า', 'ไซส์', 'จำนวนสั่งจองรวม', 'เบิกแล้ว', 'คงเหลือรอเบิก', 'มูลค่ารวม(บาท)'],
+        'ruts-eng-inventory.csv',
+        ['รหัส', 'รายการสินค้า', 'ไซส์', 'สต๊อกเตรียมไว้', 'ยอดจอง(ตัดจ่าย)', 'เบิกส่งมอบแล้ว', 'คงเหลือสุทธิ', 'ต้องสั่งเพิ่ม', 'สถานะสต๊อก', 'มูลค่ายอดจอง(บาท)'],
         rows
       );
-      showToast(state.lang === 'en' ? 'Downloaded purchase summary CSV' : 'ดาวน์โหลดไฟล์สรุปยอดสั่งของ (CSV) แล้ว');
+      showToast(state.lang === 'en' ? 'Downloaded inventory report CSV' : 'ดาวน์โหลดรายงานสต๊อกสินค้าทั้งหมด (CSV) แล้ว');
     });
 
     document.getElementById('adminExportOrdersBtn')?.addEventListener('click', () => {

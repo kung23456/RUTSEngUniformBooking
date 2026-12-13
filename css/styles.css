@@ -2452,6 +2452,55 @@ a {
   background: #0b1120;
 }
 
+.admin-stock-alert {
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  border: 1.5px solid #ef4444;
+  color: #991b1b;
+  margin-bottom: 18px;
+  font-size: 0.86rem;
+}
+
+.admin-stock-ok {
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--success-bg);
+  border: 1px solid #10b981;
+  color: #065f46;
+  margin-bottom: 18px;
+  font-size: 0.86rem;
+}
+
+[data-theme="dark"] .admin-stock-alert {
+  color: #fecaca;
+}
+
+[data-theme="dark"] .admin-stock-ok {
+  color: #6ee7b7;
+}
+
+.stock-input-cell {
+  width: 78px;
+  padding: 5px 8px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-align: center;
+}
+
+.stock-input-cell:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.stock-row-shortage {
+  background: rgba(220, 38, 38, 0.06);
+}
+
 /* Print Style for Booking Receipt & Admin Summary */
 @media print {
   body * {

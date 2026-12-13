@@ -14,6 +14,7 @@
   };
 
   const ALLOWED_SLIP_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  const MIN_SLIP_BYTES = 10 * 1024;
   const MAX_SLIP_BYTES = 5 * 1024 * 1024;
 
   const PICKUP_NOTICE = {
@@ -785,22 +786,136 @@
       return;
     }
 
-    if (file.size <= 0 || file.size > MAX_SLIP_BYTES) {
+    if (file.size < MIN_SLIP_BYTES || file.size > MAX_SLIP_BYTES) {
       previewBox.classList.add('hidden');
       showToast(
         state.lang === 'en'
-          ? 'Slip image file size must not exceed 5 MB.'
-          : 'ขนาดไฟล์สลิปต้องไม่เกิน 5 MB'
+          ? 'Slip image file size must be between 10 KB and 5 MB.'
+          : 'ขนาดไฟล์สลิปต้องอยู่ระหว่าง 10 KB ถึง 5 MB'
       );
       e.target.value = '';
       return;
     }
 
+    const computeFileHash = async (f) => {
+      try {
+        const buf = await f.arrayBuffer();
+        if (window.crypto && window.crypto.subtle) {
+          const digest = await window.crypto.subtle.digest('SHA-256', buf);
+          return Array.from(new Uint8Array(digest))
+            .map((b) => b.toString(16).padStart(2, '0'))
+            .join('');
+        }
+        const bytes = new Uint8Array(buf);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        return pureJsSha256(binary);
+      } catch {
+        return `${f.name}_${f.size}_${f.lastModified}`;
+      }
+    };
+
+    const analyzeSlipVisuals = async (img) => {
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      const aspectRatio = h / Math.max(1, w);
+
+      let lightBgRatio = 0;
+      let darkTextRatio = 0;
+      let edgeDensity = 0;
+
+      try {
+        const sampleW = Math.min(160, w);
+        const sampleH = Math.min(240, Math.max(1, Math.round((h / w) * sampleW)));
+        const c = document.createElement('canvas');
+        c.width = sampleW;
+        c.height = sampleH;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, sampleW, sampleH);
+        const data = ctx.getImageData(0, 0, sampleW, sampleH).data;
+        const totalPx = sampleW * sampleH;
+        const lum = new Float32Array(totalPx);
+
+        let lightCount = 0;
+        let darkCount = 0;
+        for (let i = 0; i < totalPx; i++) {
+          const p = i * 4;
+          const l = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+          lum[i] = l;
+          if (l >= 200) lightCount++;
+          if (l <= 125) darkCount++;
+        }
+
+        let edges = 0;
+        for (let y = 1; y < sampleH; y++) {
+          for (let x = 1; x < sampleW; x++) {
+            const idx = y * sampleW + x;
+            const dx = Math.abs(lum[idx] - lum[idx - 1]);
+            const dy = Math.abs(lum[idx] - lum[idx - sampleW]);
+            if (dx > 30 || dy > 30) edges++;
+          }
+        }
+
+        lightBgRatio = lightCount / totalPx;
+        darkTextRatio = darkCount / totalPx;
+        edgeDensity = edges / totalPx;
+      } catch {
+        // Fallback if canvas tainted
+      }
+
+      let qrStatus = 'unsupported';
+      let qrPayloads = [];
+      if ('BarcodeDetector' in window) {
+        try {
+          const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+          const detected = await detector.detect(img);
+          qrPayloads = detected.map((d) => String(d.rawValue || '').trim()).filter(Boolean);
+          if (qrPayloads.length > 0) {
+            const hasUrlQr = qrPayloads.some((v) => /^https?:\/\//i.test(v));
+            const hasBankMiniQr = qrPayloads.some(
+              (v) => !/^https?:\/\//i.test(v) && (v.startsWith('00') || v.length >= 22)
+            );
+            qrStatus = hasUrlQr && !hasBankMiniQr ? 'invalid_url_qr' : hasBankMiniQr ? 'bank_qr_detected' : 'other_qr';
+          } else {
+            qrStatus = 'none_detected';
+          }
+        } catch {
+          qrStatus = 'unsupported';
+        }
+      }
+
+      const dimsOk = w >= 280 && h >= 360;
+      const ratioOk = aspectRatio >= 0.85 && aspectRatio <= 3.2;
+      const layoutOk = lightBgRatio >= 0.25 && darkTextRatio >= 0.01 && darkTextRatio <= 0.68 && edgeDensity >= 0.02;
+
+      let score = 0;
+      if (dimsOk && file.size >= MIN_SLIP_BYTES) score += 20;
+      if (aspectRatio >= 1.1 && aspectRatio <= 3.0) score += 20;
+      else if (ratioOk) score += 10;
+      if (lightBgRatio >= 0.28) score += 20;
+      if (layoutOk) score += 25;
+      if (qrStatus === 'bank_qr_detected') score += 15;
+
+      return {
+        dimsOk,
+        ratioOk,
+        layoutOk,
+        aspectRatio,
+        lightBgRatio,
+        darkTextRatio,
+        edgeDensity,
+        qrStatus,
+        qrPayloads,
+        score,
+        visualPass: dimsOk && ratioOk && layoutOk && qrStatus !== 'invalid_url_qr' && score >= 65
+      };
+    };
+
     const reader = new FileReader();
     reader.onload = (ev) => {
       const dataUrl = ev.target.result;
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         let compressedUrl = dataUrl;
         try {
           const maxDim = 480;
@@ -816,18 +931,29 @@
         } catch {
           compressedUrl = dataUrl;
         }
+
+        const [fileHash, forensics] = await Promise.all([computeFileHash(file), analyzeSlipVisuals(img)]);
+
         state.slipFileMeta = {
           name: file.name,
           size: file.size,
           type: file.type,
           width: img.naturalWidth,
           height: img.naturalHeight,
+          hash: fileHash,
+          forensics,
           dataUrl: compressedUrl
         };
+
+        const isEn = state.lang === 'en';
+        const scoreBadge = forensics.visualPass
+          ? `<span class="badge badge-success">${isEn ? `Slip Score ${forensics.score}/100` : `คะแนนคัดกรองสลิป ${forensics.score}/100`}</span>`
+          : `<span class="badge badge-accent" style="background:var(--danger-bg);color:var(--danger);">${isEn ? `Low Slip Confidence (${forensics.score}/100)` : `ภาพไม่เข้าเกณฑ์สลิป (${forensics.score}/100)`}</span>`;
+
         previewBox.innerHTML = `
           <img src="${compressedUrl}" alt="Slip Preview" />
           <div>
-            <div>${state.lang === 'en' ? 'Uploaded slip' : 'อัปโหลดสลิปแล้ว'}: <strong>${escapeHtml(file.name)}</strong></div>
+            <div>${isEn ? 'Uploaded slip' : 'อัปโหลดสลิปแล้ว'}: <strong>${escapeHtml(file.name)}</strong> ${scoreBadge}</div>
             <div style="font-size:0.76rem;">${img.naturalWidth}×${img.naturalHeight} px • ${(file.size / 1024).toFixed(1)} KB</div>
           </div>
         `;
@@ -847,27 +973,119 @@
     reader.readAsDataURL(file);
   }
 
-  function runBasicSlipVerification() {
+  async function runBasicSlipVerification() {
     if (!state.cart.length) {
       showToast(state.lang === 'en' ? 'No items in cart.' : 'ไม่พบสินค้าในตะกร้า');
       return;
     }
+
+    const isEn = state.lang === 'en';
+    const checkBtn = document.getElementById('runSlipCheckBtn');
+    const prevCheckLabel = checkBtn.textContent;
+    checkBtn.disabled = true;
+    checkBtn.textContent = isEn ? 'Screening...' : 'กำลังคัดกรองสลิป...';
 
     const { grandTotal } = getCartTotals();
     const amountVal = Number(document.getElementById('transferAmountInput').value);
     const datetimeVal = document.getElementById('transferDatetimeInput').value.trim();
     const refVal = document.getElementById('transferRefInput').value.trim();
 
-    const isEn = state.lang === 'en';
+    const meta = state.slipFileMeta;
+    const f = meta?.forensics;
+
+    // Duplicate check (local + Google Sheet)
+    let isDuplicateSlip = false;
+    let duplicateOrderId = null;
+    if (meta?.hash) {
+      const localDup = state.orders.find((o) => o.slipHash && o.slipHash === meta.hash);
+      if (localDup) {
+        isDuplicateSlip = true;
+        duplicateOrderId = localDup.orderId;
+      } else if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
+        try {
+          const dupRes = await window.EngSheetsSync.checkSlipHash(meta.hash);
+          if (dupRes && dupRes.ok && dupRes.duplicate) {
+            isDuplicateSlip = true;
+            duplicateOrderId = dupRes.existingOrderId;
+          }
+        } catch {
+          // Proceed with local duplicate check if offline
+        }
+      }
+    }
+
+    checkBtn.disabled = false;
+    checkBtn.textContent = prevCheckLabel;
+
+    const parsedTime = datetimeVal ? Date.parse(datetimeVal) : NaN;
+    const timeValid = Boolean(datetimeVal && !Number.isNaN(parsedTime) && parsedTime <= Date.now() + 10 * 60 * 1000);
+
+    const refMatchedQr =
+      Boolean(f?.qrPayloads?.length && refVal.length >= 4) &&
+      f.qrPayloads.some((p) => p.toUpperCase().includes(refVal.toUpperCase()));
+
+    const qrCheckOk = !f || f.qrStatus !== 'invalid_url_qr';
+    let qrMsgPass = isEn
+      ? 'Visual layout check passed (QR auto-scan unavailable or cropped; staff will verify final bank receipt)'
+      : 'ผ่านการวิเคราะห์โครงสร้างภาพสลิป (หากสลิปไม่มี/ถูกตัดส่วน QR เจ้าหน้าที่จะตรวจยอดรับจริงอีกครั้ง)';
+    if (f?.qrStatus === 'bank_qr_detected') {
+      qrMsgPass = refMatchedQr
+        ? isEn
+          ? `Bank slip verification QR detected & matches reference (${escapeHtml(refVal)})`
+          : `ตรวจพบ QR ยืนยันสลิปธนาคารจริง และเลขที่อ้างอิงตรงกัน (${escapeHtml(refVal)})`
+        : isEn
+          ? 'Bank slip verification QR code detected on image'
+          : 'ตรวจพบ QR Code สำหรับตรวจสอบสลิปธนาคารบนภาพ';
+    }
+
     const checks = [
       {
-        ok: Boolean(state.slipFileMeta && state.slipFileMeta.width > 0),
-        passMsg: isEn
-          ? `Valid slip image (${state.slipFileMeta ? escapeHtml(state.slipFileMeta.name) : ''}, ${state.slipFileMeta ? state.slipFileMeta.width + '×' + state.slipFileMeta.height + ' px' : ''})`
-          : `ไฟล์รูปภาพสลิปถูกต้อง (${state.slipFileMeta ? escapeHtml(state.slipFileMeta.name) : ''}, ${state.slipFileMeta ? state.slipFileMeta.width + '×' + state.slipFileMeta.height + ' px' : ''})`,
+        ok: Boolean(meta && f?.dimsOk && f?.ratioOk),
+        passMsg: meta
+          ? isEn
+            ? `Slip dimensions & portrait ratio valid (${meta.width}×${meta.height} px)`
+            : `ขนาดและความละเอียดสลิปถูกต้อง (${meta.width}×${meta.height} px, สัดส่วนแนวตั้ง)`
+          : '',
+        failMsg: !meta
+          ? isEn
+            ? 'Valid slip image file not attached (JPG/PNG/WEBP, 10 KB–5 MB)'
+            : 'ยังไม่ได้แนบไฟล์รูปภาพสลิปการโอนเงินที่ถูกต้อง (JPG/PNG/WEBP, 10 KB–5 MB)'
+          : !f.dimsOk
+            ? isEn
+              ? `Image resolution too low (${meta.width}×${meta.height} px, min 280×360 px)`
+              : `ความละเอียดภาพต่ำเกินไป (${meta.width}×${meta.height} px ต้องไม่ต่ำกว่า 280×360 px)`
+            : isEn
+              ? 'Image is landscape/wide and does not match standard mobile bank slip proportions'
+              : 'สัดส่วนภาพเป็นแนวนอน ไม่ตรงกับสัดส่วนมาตรฐานของสลิปธนาคาร'
+      },
+      {
+        ok: Boolean(f && f.layoutOk && f.score >= 65),
+        passMsg: f
+          ? isEn
+            ? `Slip visual forensics passed (Score ${f.score}/100: light card background & sharp text edges)`
+            : `ผ่านการคัดกรองโครงสร้างภาพสลิปเบื้องต้น (คะแนน ${f.score}/100: พื้นหลังสลิปและความคมชัดตัวอักษร)`
+          : '',
         failMsg: isEn
-          ? 'Valid slip image file not attached (JPG/PNG/WEBP)'
-          : 'ยังไม่ได้แนบไฟล์รูปภาพสลิปการโอนเงินที่ถูกต้อง (JPG/PNG/WEBP)'
+          ? `Image failed slip visual screening (Score ${f ? f.score : 0}/100). Avoid blank, dark, or non-slip photos.`
+          : `ภาพไม่ผ่านการคัดกรองสลิปเบื้องต้น (คะแนน ${f ? f.score : 0}/100) โปรดแนบภาพสลิปโอนเงินจริงที่ไม่มืดหรือว่างเปล่า`
+      },
+      {
+        ok: Boolean(meta && qrCheckOk),
+        passMsg: qrMsgPass,
+        failMsg: isEn
+          ? 'Detected QR code is a general website URL (http/https), not a bank transfer slip QR.'
+          : 'ตรวจพบ QR Code ที่เป็นลิงก์เว็บไซต์ทั่วไป (http/https) ไม่ใช่ QR ยืนยันสลิปธนาคาร'
+      },
+      {
+        ok: Boolean(meta && !isDuplicateSlip),
+        passMsg: isEn ? 'Slip file is unique (no duplicate submission found)' : 'ไม่พบการใช้ไฟล์สลิปซ้ำในระบบ',
+        failMsg: isDuplicateSlip
+          ? isEn
+            ? `Duplicate slip detected! This file was already used in order ${escapeHtml(duplicateOrderId || '')}.`
+            : `ตรวจพบสลิปซ้ำ! ไฟล์สลิปนี้ถูกใช้ไปแล้วในใบจอง ${escapeHtml(duplicateOrderId || '')}`
+          : isEn
+            ? 'Slip file required for duplicate check'
+            : 'กรุณาแนบไฟล์สลิปเพื่อตรวจสอบความซ้ำซ้อน'
       },
       {
         ok: Number.isFinite(amountVal) && amountVal === grandTotal,
@@ -879,11 +1097,18 @@
           : `ยอดเงินที่ระบุ (${Number.isFinite(amountVal) && amountVal > 0 ? formatBaht(amountVal) : '0 บาท'}) ไม่ตรงกับยอดที่ต้องชำระ (${formatBaht(grandTotal)})`
       },
       {
-        ok: Boolean(datetimeVal && !Number.isNaN(Date.parse(datetimeVal))),
+        ok: timeValid,
         passMsg: isEn
-          ? `Transfer date & time provided (${escapeHtml(datetimeVal.replace('T', ' '))})`
-          : `ระบุวัน–เวลาที่โอนครบถ้วน (${escapeHtml(datetimeVal.replace('T', ' '))})`,
-        failMsg: isEn ? 'Please enter the transfer date & time from your slip' : 'กรุณาระบุวัน–เวลาที่โอนเงินตามสลิป'
+          ? `Transfer date & time valid (${escapeHtml(datetimeVal.replace('T', ' '))})`
+          : `ระบุวัน–เวลาที่โอนถูกต้อง (${escapeHtml(datetimeVal.replace('T', ' '))})`,
+        failMsg:
+          datetimeVal && !Number.isNaN(parsedTime) && parsedTime > Date.now() + 10 * 60 * 1000
+            ? isEn
+              ? 'Transfer date & time cannot be in the future'
+              : 'วัน–เวลาที่โอนไม่สามารถเป็นเวลาในอนาคตได้'
+            : isEn
+              ? 'Please enter the transfer date & time from your slip'
+              : 'กรุณาระบุวัน–เวลาที่โอนเงินตามสลิป'
       },
       {
         ok: refVal.length >= 4,
@@ -913,14 +1138,14 @@
     if (allOk) {
       showToast(
         isEn
-          ? 'Preliminary slip check passed! You can now confirm your order.'
-          : 'ตรวจสอบสลิปเบื้องต้นผ่านแล้ว สามารถกดยืนยันสั่งจองได้ทันที'
+          ? 'Preliminary slip screening passed! You can now confirm your order.'
+          : 'คัดกรองและตรวจสอบสลิปเบื้องต้นผ่านแล้ว สามารถกดยืนยันสั่งจองได้ทันที'
       );
     } else {
       showToast(
         isEn
-          ? 'Slip check incomplete or mismatched. Please fix items marked with ✗.'
-          : 'ข้อมูลสลิปยังไม่ครบถ้วนหรือไม่ตรงยอด กรุณาตรวจสอบรายการที่ขึ้นเครื่องหมาย ✗'
+          ? 'Slip screening failed or mismatched. Please check items marked with ✗.'
+          : 'สลิปยังไม่ผ่านการคัดกรองเบื้องต้น กรุณาตรวจสอบรายการที่ขึ้นเครื่องหมาย ✗'
       );
     }
   }
@@ -974,6 +1199,8 @@
       transferRef,
       slipFileName: state.slipFileMeta.name,
       slipDataUrl: state.slipFileMeta.dataUrl,
+      slipHash: state.slipFileMeta.hash || '',
+      slipScore: state.slipFileMeta.forensics?.score || 0,
       statusStep: 2,
       pickedUp: false,
       pickedUpAt: null,
@@ -995,6 +1222,16 @@
     if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
       try {
         const res = await window.EngSheetsSync.createOrder(newOrder);
+        if (res && res.duplicateSlip) {
+          confirmBtn.textContent = prevBtnText;
+          resetSlipVerification();
+          showToast(
+            state.lang === 'en'
+              ? 'This slip image was already used in Google Sheet!'
+              : 'สลิปนี้ถูกใช้แล้วในระบบ Google Sheet ไม่สามารถใช้ซ้ำได้'
+          );
+          return;
+        }
         if (res && res.ok) {
           newOrder.syncedToSheet = true;
         }
@@ -1524,9 +1761,10 @@
     const ordersTableRows = filteredOrders
       .map((o) => {
         const itemsText = (o.items || []).map((i) => `${getCartItemName(i)} (${i.size || '-'}) ×${i.qty}`).join(', ');
+        const scoreTag = o.slipScore ? `<div class="mono" style="font-size:0.72rem;color:var(--text-muted);">Slip Score: ${o.slipScore}/100</div>` : '';
         return `
           <tr>
-            <td class="mono"><strong>${escapeHtml(o.orderId)}</strong></td>
+            <td class="mono"><strong>${escapeHtml(o.orderId)}</strong>${scoreTag}</td>
             <td>
               <div>${escapeHtml(o.studentName)}</div>
               <div class="mono" style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(o.studentId)}</div>

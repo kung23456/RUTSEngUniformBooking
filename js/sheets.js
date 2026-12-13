@@ -72,6 +72,13 @@
     return requestWithTimeout(`${url}${sep}action=track&query=${encodeURIComponent(query)}`, { method: 'GET' });
   }
 
+  async function checkSlipHash(hash) {
+    const url = getAppsScriptUrl();
+    if (!isConfigured() || !hash) return { ok: false, skipped: true };
+    const sep = url.includes('?') ? '&' : '?';
+    return requestWithTimeout(`${url}${sep}action=checkSlip&hash=${encodeURIComponent(hash)}`, { method: 'GET' });
+  }
+
   async function postAction(payload) {
     const url = getAppsScriptUrl();
     if (!isConfigured()) return { ok: false, skipped: true };
@@ -89,6 +96,7 @@
     pingAndSetup,
     fetchOrders,
     trackOrder,
+    checkSlipHash,
     createOrder: (order) => postAction({ action: 'createOrder', order }),
     updateStatus: (orderId, statusStep) => postAction({ action: 'updateStatus', orderId, statusStep }),
     deductPickup: (orderId, pickedUpAt, pickedUpBy) =>

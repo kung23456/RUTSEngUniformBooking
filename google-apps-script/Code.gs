@@ -35,6 +35,8 @@ const SHEET_SCHEMA = {
     'transferRef',
     'slipFileName',
     'slipThumbnail',
+    'slipHash',
+    'slipScore',
     'statusStep',
     'pickedUp',
     'pickedUpAt',
@@ -96,6 +98,22 @@ function setupSheetsIfNeeded() {
         .setFontWeight('bold')
         .setHorizontalAlignment('center');
       sheet.autoResizeColumns(1, headers.length);
+    } else {
+      const existingLastCol = sheet.getLastColumn();
+      const existingHeaders = sheet.getRange(1, 1, 1, existingLastCol).getValues()[0];
+      const missing = headers.filter(function (h) {
+        return existingHeaders.indexOf(h) === -1;
+      });
+      if (missing.length > 0) {
+        const startCol = existingLastCol + 1;
+        sheet.getRange(1, startCol, 1, missing.length).setValues([missing]);
+        sheet
+          .getRange(1, startCol, 1, missing.length)
+          .setBackground('#881337')
+          .setFontColor('#FFFFFF')
+          .setFontWeight('bold')
+          .setHorizontalAlignment('center');
+      }
     }
   });
 
@@ -152,6 +170,8 @@ function readAllOrders(ss) {
       transferRef: String(row[idx.transferRef] || ''),
       slipFileName: String(row[idx.slipFileName] || ''),
       slipDataUrl: String(row[idx.slipThumbnail] || ''),
+      slipHash: idx.slipHash !== undefined ? String(row[idx.slipHash] || '') : '',
+      slipScore: idx.slipScore !== undefined ? Number(row[idx.slipScore] || 0) : 0,
       statusStep: Number(row[idx.statusStep] || 2),
       pickedUp: row[idx.pickedUp] === true || String(row[idx.pickedUp]).toUpperCase() === 'TRUE',
       pickedUpAt: row[idx.pickedUpAt] ? String(row[idx.pickedUpAt]) : null,
@@ -233,6 +253,18 @@ function doGet(e) {
 
     const orders = readAllOrders(ss);
 
+    if (action === 'checkSlip' && e.parameter.hash) {
+      const targetHash = String(e.parameter.hash).trim();
+      const existingOrder = orders.find(function (o) {
+        return o.slipHash && o.slipHash === targetHash;
+      });
+      return jsonResponse({
+        ok: true,
+        duplicate: Boolean(existingOrder),
+        existingOrderId: existingOrder ? existingOrder.orderId : null
+      });
+    }
+
     if (action === 'track' && e.parameter.query) {
       const q = String(e.parameter.query).trim().toUpperCase();
       const found = orders.find(function (o) {
@@ -271,6 +303,20 @@ function doPost(e) {
       const ordersSheet = ss.getSheetByName('Orders');
       const itemsSheet = ss.getSheetByName('OrderItems');
 
+      if (o.slipHash) {
+        const existingOrders = readAllOrders(ss);
+        const dup = existingOrders.find(function (ex) {
+          return ex.slipHash && ex.slipHash === o.slipHash;
+        });
+        if (dup) {
+          return jsonResponse({
+            ok: false,
+            duplicateSlip: true,
+            error: 'Duplicate slip detected (used in ' + dup.orderId + ')'
+          });
+        }
+      }
+
       const itemsSummary = (o.items || [])
         .map(function (i) {
           return i.name + ' (' + (i.size || '-') + ') x' + i.qty;
@@ -278,31 +324,37 @@ function doPost(e) {
         .join('; ');
 
       const safeThumb = String(o.slipDataUrl || '').slice(0, 45000);
-
-      ordersSheet.appendRow([
-        o.orderId,
-        o.createdAt,
-        "'" + String(o.studentId || ''),
-        o.studentName,
-        o.year,
-        o.major,
-        "'" + String(o.phone || ''),
-        o.contact || '',
-        o.deliveryMethod,
-        o.pickupSlot,
-        itemsSummary,
-        JSON.stringify(o.items || []),
-        Number(o.total || 0),
-        Number(o.transferAmount || 0),
-        o.transferDatetime || '',
-        o.transferRef || '',
-        o.slipFileName || '',
-        safeThumb,
-        Number(o.statusStep || 2),
-        Boolean(o.pickedUp),
-        o.pickedUpAt || '',
-        o.pickedUpBy || ''
-      ]);
+      const sheetHeaders = ordersSheet.getRange(1, 1, 1, ordersSheet.getLastColumn()).getValues()[0];
+      const rowDataMap = {
+        orderId: o.orderId,
+        createdAt: o.createdAt,
+        studentId: "'" + String(o.studentId || ''),
+        studentName: o.studentName,
+        year: o.year,
+        major: o.major,
+        phone: "'" + String(o.phone || ''),
+        contact: o.contact || '',
+        deliveryMethod: o.deliveryMethod,
+        pickupSlot: o.pickupSlot,
+        itemsSummary: itemsSummary,
+        itemsJson: JSON.stringify(o.items || []),
+        total: Number(o.total || 0),
+        transferAmount: Number(o.transferAmount || 0),
+        transferDatetime: o.transferDatetime || '',
+        transferRef: o.transferRef || '',
+        slipFileName: o.slipFileName || '',
+        slipThumbnail: safeThumb,
+        slipHash: o.slipHash || '',
+        slipScore: Number(o.slipScore || 0),
+        statusStep: Number(o.statusStep || 2),
+        pickedUp: Boolean(o.pickedUp),
+        pickedUpAt: o.pickedUpAt || '',
+        pickedUpBy: o.pickedUpBy || ''
+      };
+      const alignedRow = sheetHeaders.map(function (colName) {
+        return rowDataMap[colName] !== undefined ? rowDataMap[colName] : '';
+      });
+      ordersSheet.appendRow(alignedRow);
 
       (o.items || []).forEach(function (item) {
         const qty = Number(item.qty || 0);

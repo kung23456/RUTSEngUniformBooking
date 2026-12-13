@@ -53,10 +53,107 @@
     adminAuthenticated: false,
     adminFilter: 'all',
     adminSelectedOrderId: null,
-    activityFilter: 'all'
+    activityFilter: 'all',
+    systemClosed: typeof isBookingSystemClosed === 'function' ? isBookingSystemClosed() : false
   };
 
   let productSearchLogTimer = null;
+  let autoCloseTimer = null;
+  let autoClosePollInterval = null;
+
+  function enforceScheduleLock(triggeredLive = false) {
+    const closed = typeof isBookingSystemClosed === 'function' ? isBookingSystemClosed() : false;
+    const wasClosed = state.systemClosed;
+    state.systemClosed = closed;
+
+    const tag = document.getElementById('announcementTag');
+    const openText = document.getElementById('announcementOpenText');
+    const closedText = document.getElementById('announcementClosedText');
+    const ruleSpan = document.getElementById('announcementRuleSpan');
+    const outOfOrderSec = document.getElementById('outOfOrderSection');
+
+    if (closed) {
+      document.documentElement.setAttribute('data-system-closed', 'true');
+      if (tag) tag.textContent = 'OUT OF ORDER';
+      openText?.classList.add('hidden');
+      closedText?.classList.remove('hidden');
+      ruleSpan?.classList.add('hidden');
+      outOfOrderSec?.classList.remove('hidden');
+
+      document.getElementById('productModal')?.classList.remove('open');
+      document.getElementById('cartDrawer')?.classList.remove('open');
+      if (!document.getElementById('adminModal')?.classList.contains('open')) {
+        document.getElementById('uiBackdrop')?.classList.remove('open');
+      }
+
+      ['checkoutForm', 'slipVerifyForm'].forEach((formId) => {
+        const form = document.getElementById(formId);
+        if (!form) return;
+        form.querySelectorAll('input, select, textarea, button').forEach((el) => {
+          el.disabled = true;
+        });
+      });
+
+      if (triggeredLive && !wasClosed) {
+        logActivity(
+          'system_auto_closed',
+          'system',
+          'ปิดระบบอัตโนมัติ (OUT OF ORDER) เมื่อครบกำหนด 30 มกราคม 2570 เวลา 24.00 น.',
+          true
+        );
+        showToast(
+          state.lang === 'en'
+            ? 'Pre-order Round 1/2570 has closed (OUT OF ORDER). Please wait for Round 2/2570.'
+            : 'หมดเวลารับสั่งจองรอบที่ 1/2570 แล้ว (OUT OF ORDER) กรุณารอรอบการสั่งจอง ครั้งที่ 2/2570'
+        );
+      }
+    } else {
+      document.documentElement.removeAttribute('data-system-closed');
+      if (tag) tag.textContent = 'OPEN NOW';
+      openText?.classList.remove('hidden');
+      closedText?.classList.add('hidden');
+      ruleSpan?.classList.remove('hidden');
+      outOfOrderSec?.classList.add('hidden');
+    }
+
+    return closed;
+  }
+
+  function scheduleAutoCloseAtCutoff() {
+    if (autoCloseTimer) {
+      clearTimeout(autoCloseTimer);
+      autoCloseTimer = null;
+    }
+    if (typeof isBookingSystemClosed !== 'function' || typeof BOOKING_SCHEDULE_CONFIG === 'undefined') return;
+
+    const cutoffMs = Date.parse(BOOKING_SCHEDULE_CONFIG.closeAtIso);
+    if (!Number.isFinite(cutoffMs)) return;
+
+    const remaining = cutoffMs - Date.now();
+    if (remaining <= 0) {
+      enforceScheduleLock(true);
+      return;
+    }
+
+    const MAX_TIMEOUT_MS = 2147483600;
+    autoCloseTimer = setTimeout(() => {
+      if (isBookingSystemClosed()) {
+        enforceScheduleLock(true);
+      } else {
+        scheduleAutoCloseAtCutoff();
+      }
+    }, Math.min(remaining, MAX_TIMEOUT_MS));
+
+    if (remaining <= 3600000 && !autoClosePollInterval) {
+      autoClosePollInterval = setInterval(() => {
+        if (isBookingSystemClosed()) {
+          clearInterval(autoClosePollInterval);
+          autoClosePollInterval = null;
+          enforceScheduleLock(true);
+        }
+      }, 5000);
+    }
+  }
 
   function logActivity(event, category, detail, immediate = false) {
     if (window.EngActivityLog && typeof window.EngActivityLog.log === 'function') {
@@ -223,6 +320,8 @@
     if (state.adminAuthenticated && document.getElementById('adminModal').classList.contains('open')) {
       renderAdminDashboard();
     }
+
+    enforceScheduleLock(false);
   }
 
   function toggleLanguage() {
@@ -310,6 +409,10 @@
 
   // ---------- Product Options Modal ----------
   function openProductModal(productId) {
+    if (enforceScheduleLock(true)) {
+      showToast(state.lang === 'en' ? 'OUT OF ORDER — Please wait for Round 2/2570' : 'ระบบปิดรับสั่งจองแล้ว (OUT OF ORDER) กรุณารอรอบการสั่งจอง ครั้งที่ 2/2570');
+      return;
+    }
     const product = PRODUCT_CATALOG.find((p) => p.id === productId);
     if (!product) return;
 
@@ -516,6 +619,7 @@
   }
 
   function handleAddToCart() {
+    if (enforceScheduleLock(true)) return;
     const product = state.selectedProduct;
     const opt = state.modalOptions;
     if (!product) return;
@@ -670,6 +774,7 @@
   // ---------- Step 1 -> Step 2 Pre-Confirmation & Slip Verification ----------
   function handleStep1Submit(e) {
     e.preventDefault();
+    if (enforceScheduleLock(true)) return;
 
     if (!state.cart.length) {
       showToast(
@@ -1008,6 +1113,7 @@
   }
 
   async function runBasicSlipVerification() {
+    if (enforceScheduleLock(true)) return;
     if (!state.cart.length) {
       showToast(state.lang === 'en' ? 'No items in cart.' : 'ไม่พบสินค้าในตะกร้า');
       return;
@@ -1192,6 +1298,7 @@
 
   async function handleFinalOrderConfirm(e) {
     e.preventDefault();
+    if (enforceScheduleLock(true)) return;
 
     if (!state.slipVerified || !state.pendingDraft || !state.cart.length || !state.slipFileMeta) {
       showToast(t('announceRule'));
@@ -2921,6 +3028,11 @@
     document.querySelector('footer a[download]')?.addEventListener('click', () => {
       logActivity('qr_download', 'ui', 'ดาวน์โหลดภาพ QR Code เว็บไซต์ (.png)');
     });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') enforceScheduleLock(true);
+    });
+    window.addEventListener('focus', () => enforceScheduleLock(true));
   }
 
   // ---------- Initialize App ----------
@@ -2936,7 +3048,13 @@
     if (window.EngChatbot && typeof window.EngChatbot.init === 'function') {
       window.EngChatbot.init();
     }
-    logActivity('page_view', 'system', `เข้าชมหน้าเว็บไซต์ (${state.lang.toUpperCase()}, ${state.theme})`);
+    enforceScheduleLock(false);
+    scheduleAutoCloseAtCutoff();
+    if (state.systemClosed) {
+      logActivity('page_view_out_of_order', 'system', 'เปิดหน้าระบบหลังปิดรอบ 1/2570 (OUT OF ORDER)');
+    } else {
+      logActivity('page_view', 'system', `เข้าชมหน้าเว็บไซต์ (${state.lang.toUpperCase()}, ${state.theme})`);
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);

@@ -231,14 +231,14 @@
   function buildWorkflowReply(isEn) {
     return isEn
       ? [
-          'How to Pre-order in 4 Steps (Round 1/2570 closes 30 Jan 2027):',
+          'How to Pre-order in 4 Steps (Round 1/2570 closes 30 Jan 2027 at 24:00 hrs):',
           '1. Choose your shirt/kit sizes in the Catalog and add them to Cart.',
           '2. Fill in student details & delivery method, then click to review the net order summary.',
           '3. Transfer the exact net amount to Krungthai Bank (663-4-67509-0), upload your slip, fill in transfer time/ref, and click "Run Preliminary Slip Check".',
           '4. Click "Confirm Payment & Issue Booking Slip" to get your Booking ID (ENG-2570-XXXX). The Faculty will notify you when items are ready at Sriwitsawawittaya Building, 3rd Floor.'
         ]
       : [
-          'ขั้นตอนการสั่งจอง 4 ขั้นตอน (รอบที่ 1/2570 ปิดรับ 30 ม.ค. 2570):',
+          'ขั้นตอนการสั่งจอง 4 ขั้นตอน (รอบที่ 1/2570 ปิดรับ 30 ม.ค. 2570 เวลา 24.00 น.):',
           '1. เลือกเสื้อหรือชุดอุปกรณ์ที่ต้องการจากรายการสินค้า (กดเลือกไซส์/สาขา) แล้วเพิ่มลงตะกร้า',
           '2. กรอกข้อมูลนักศึกษาและเลือกรับที่คณะหรือส่ง EMS จากนั้นกด "สรุปยอดการสั่งจองก่อนยืนยัน"',
           '3. โอนเงินเข้าบัญชีธนาคารกรุงไทย (663-4-67509-0) แนบไฟล์สลิป กรอกยอด/เวลา/รหัสอ้างอิง แล้วกด "ตรวจสอบสลิปเบื้องต้น"',

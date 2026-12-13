@@ -13,6 +13,10 @@
         var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         var theme = saved || (prefersDark ? 'dark' : 'light');
         document.documentElement.setAttribute('data-theme', theme);
+        var closeAt = Date.parse('2027-01-31T00:00:00+07:00');
+        if (isFinite(closeAt) && Date.now() >= closeAt) {
+          document.documentElement.setAttribute('data-system-closed', 'true');
+        }
       } catch (e) {}
     })();
   </script>
@@ -28,14 +32,15 @@
   <div class="announcement-bar no-print">
     <div class="container announcement-inner">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <span class="announcement-tag">OPEN NOW</span>
-        <span>
+        <span id="announcementTag" class="announcement-tag">OPEN NOW</span>
+        <span id="announcementOpenText">
           <span data-i18n="announcePrefix">ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา</span>
           <strong data-i18n="announceFaculty">คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา</strong>
-          <span data-i18n="announceRound">รอบที่ 1/2570 • ปิดรับสั่งจอง รอบที่ 1 วันที่ 30 มกราคม 2570</span>
+          <span data-i18n="announceRound">รอบที่ 1/2570 • ปิดรับสั่งจอง รอบที่ 1 วันที่ 30 มกราคม 2570 เวลา 24.00 น.</span>
         </span>
+        <span id="announcementClosedText" class="hidden" data-i18n="announceClosedText">ปิดรับสั่งจองรอบที่ 1/2570 แล้ว (OUT OF ORDER) • กรุณารอรอบการสั่งจอง ครั้งที่ 2/2570</span>
       </div>
-      <span data-i18n="announceRule">ระบบสั่งจองจะเสร็จสิ้นเมื่อท่านชำระเงินและแนบสลิปถูกต้องแล้วเท่านั้น</span>
+      <span id="announcementRuleSpan" data-i18n="announceRule">ระบบสั่งจองจะเสร็จสิ้นเมื่อท่านชำระเงินและแนบสลิปถูกต้องแล้วเท่านั้น</span>
     </div>
   </div>
 
@@ -124,6 +129,31 @@
   </header>
 
   <main id="top">
+    <!-- Out of Order Notice (Auto-activated on 30 Jan 2570 at 24:00 GMT+7) -->
+    <section id="outOfOrderSection" class="out-of-order-section hidden no-print" aria-live="polite">
+      <div class="container">
+        <div class="out-of-order-card">
+          <div class="out-of-order-icon" aria-hidden="true">
+            <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+          </div>
+          <span class="out-of-order-badge" data-i18n="outOfOrderBadge">OUT OF ORDER • ระบบปิดรับการสั่งจอง</span>
+          <h1 class="out-of-order-title" data-i18n="outOfOrderTitle">OUT OF ORDER</h1>
+          <p class="out-of-order-subtitle" data-i18n="outOfOrderSubtitle">กรุณารอรอบการสั่งจอง ครั้งที่ 2/2570</p>
+          <p class="out-of-order-desc" data-i18n="outOfOrderDesc">
+            ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา ได้ครบกำหนดปิดรับการสั่งจอง รอบที่ 1/2570 แล้ว ตั้งแต่วันที่ 30 มกราคม 2570 เวลา 24.00 น.
+          </p>
+          <div class="out-of-order-contact">
+            <strong data-i18n="outOfOrderContactTitle">สอบถามข้อมูลเพิ่มเติม / ติดต่อรับสินค้าที่จองไว้ในรอบที่ 1/2570</strong>
+            <span data-i18n="outOfOrderContactText">สำนักงานคณบดีคณะวิศวกรรมศาสตร์ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Hero Section -->
     <section class="hero no-print">
       <div class="container hero-grid">

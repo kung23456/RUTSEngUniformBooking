@@ -5,6 +5,19 @@
 
 const WEBSITE_URL = 'https://kung23456.github.io/RUTSEngUniformBooking/';
 
+const BOOKING_SCHEDULE_CONFIG = {
+  roundCode: '1/2570',
+  nextRoundCode: '2/2570',
+  closeAtIso: '2027-01-31T00:00:00+07:00',
+  closeDateLabelTh: '30 มกราคม 2570 เวลา 24.00 น.',
+  closeDateLabelEn: '30 January 2027 at 24:00 hrs (UTC+7)'
+};
+
+function isBookingSystemClosed(nowMs = Date.now()) {
+  const cutoffMs = Date.parse(BOOKING_SCHEDULE_CONFIG.closeAtIso);
+  return Number.isFinite(cutoffMs) && nowMs >= cutoffMs;
+}
+
 const GOOGLE_SHEET_CONFIG = {
   spreadsheetId: '1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw',
   spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw/edit',

@@ -9,7 +9,8 @@ const I18N = {
     currency: 'บาท',
     announcePrefix: 'ระบบสั่งจองสำหรับนักศึกษา',
     announceFaculty: 'คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา',
-    announceRound: 'รอบที่ 1/2570 • ปิดรับสั่งจอง รอบที่ 1 วันที่ 30 มกราคม 2570',
+    announceRound: 'รอบที่ 1/2570 • ปิดรับสั่งจอง รอบที่ 1 วันที่ 30 มกราคม 2570 เวลา 24.00 น.',
+    announceClosedText: 'ปิดรับสั่งจองรอบที่ 1/2570 แล้ว (OUT OF ORDER) • กรุณารอรอบการสั่งจอง ครั้งที่ 2/2570',
     announceRule: 'ระบบสั่งจองจะเสร็จสิ้นเมื่อท่านชำระเงินและแนบสลิปถูกต้องแล้วเท่านั้น',
     brandSub: 'ระบบสั่งจองสำหรับนักศึกษา คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา',
     navCatalog: 'รายการสินค้า',
@@ -150,14 +151,23 @@ const I18N = {
     adminPassLabel: 'รหัสผ่านผู้ดูแลระบบ',
     adminPassPlaceholder: 'กรอกรหัสผ่านผู้ดูแลระบบ...',
     adminLoginBtn: 'เข้าสู่ระบบผู้ดูแล',
-    adminLogoutBtn: 'ออกจากระบบ'
+    adminLogoutBtn: 'ออกจากระบบ',
+    outOfOrderBadge: 'OUT OF ORDER • ระบบปิดรับการสั่งจอง',
+    outOfOrderTitle: 'OUT OF ORDER',
+    outOfOrderSubtitle: 'กรุณารอรอบการสั่งจอง ครั้งที่ 2/2570',
+    outOfOrderDesc:
+      'ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา ได้ครบกำหนดปิดรับการสั่งจอง รอบที่ 1/2570 แล้ว ตั้งแต่วันที่ 30 มกราคม 2570 เวลา 24.00 น.',
+    outOfOrderContactTitle: 'สอบถามข้อมูลเพิ่มเติม / ติดต่อรับสินค้าที่จองไว้ในรอบที่ 1/2570',
+    outOfOrderContactText:
+      'สำนักงานคณบดีคณะวิศวกรรมศาสตร์ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา'
   },
   en: {
     pageTitle: 'RUTS ENG Uniform PRE-ORDER | Faculty of Engineering, RUTS, Mueang District, Songkhla',
     currency: 'THB',
     announcePrefix: 'Student Pre-order System',
     announceFaculty: 'Faculty of Engineering, RUTS, Mueang District, Songkhla',
-    announceRound: 'Round 1/2570 • Round 1 closes on 30 January 2027',
+    announceRound: 'Round 1/2570 • Round 1 closes on 30 January 2027 at 24:00 hrs',
+    announceClosedText: 'Round 1/2570 Closed (OUT OF ORDER) • Please wait for Pre-order Round 2/2570',
     announceRule: 'Your reservation is complete only after payment and valid slip submission.',
     brandSub: 'Student Pre-order • Faculty of Engineering, RUTS, Mueang, Songkhla',
     navCatalog: 'Catalog',
@@ -298,6 +308,14 @@ const I18N = {
     adminPassLabel: 'Administrator Password',
     adminPassPlaceholder: 'Enter admin password...',
     adminLoginBtn: 'Sign In as Admin',
-    adminLogoutBtn: 'Sign Out'
+    adminLogoutBtn: 'Sign Out',
+    outOfOrderBadge: 'OUT OF ORDER • Pre-order System Closed',
+    outOfOrderTitle: 'OUT OF ORDER',
+    outOfOrderSubtitle: 'กรุณารอรอบการสั่งจอง ครั้งที่ 2/2570 (Please wait for Pre-order Round 2/2570)',
+    outOfOrderDesc:
+      'The RUTS ENG Uniform PRE-ORDER Round 1/2570 for the Faculty of Engineering, RUTS (Mueang District, Songkhla) officially closed on 30 January 2027 at 24:00 hrs (UTC+7).',
+    outOfOrderContactTitle: 'Inquiries / Round 1/2570 Pickup Contact',
+    outOfOrderContactText:
+      'Office of the Dean, Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering, RUTS, Mueang District, Songkhla'
   }
 };

@@ -14,6 +14,7 @@
  */
 
 const SPREADSHEET_ID = '1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw';
+const BOOKING_CLOSE_AT_ISO = '2027-01-31T00:00:00+07:00';
 
 const SHEET_SCHEMA = {
   Orders: [
@@ -519,6 +520,15 @@ function doPost(e) {
     }
 
     if (action === 'createOrder') {
+      const closeAtMs = Date.parse(BOOKING_CLOSE_AT_ISO);
+      if (!isNaN(closeAtMs) && new Date().getTime() >= closeAtMs) {
+        return jsonResponse({
+          ok: false,
+          outOfOrder: true,
+          error: 'OUT OF ORDER: กรุณารอรอบการสั่งจอง ครั้งที่ 2/2570'
+        });
+      }
+
       const o = body.order;
       if (!o || !o.orderId) {
         return jsonResponse({ ok: false, error: 'Missing order data' });

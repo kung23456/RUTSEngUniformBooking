@@ -81,8 +81,8 @@
       const name = isEn ? p.nameEn : p.nameTh;
       if (p.id === 'eng-shop-shirt') {
         return isEn
-          ? `${idx + 1}. ${name}: Sizes S–XL = 380 THB | Sizes 2XL–4XL = 400 THB`
-          : `${idx + 1}. ${name}: ไซส์ S–XL ตัวละ 380 บาท | ไซส์ 2XL ขึ้นไป ตัวละ 400 บาท`;
+          ? `${idx + 1}. ${name}: Sizes S–XL = 380 THB | Sizes 2XL–6XL = 400 THB`
+          : `${idx + 1}. ${name}: ไซส์ S–XL ตัวละ 380 บาท | ไซส์ 2XL–6XL ตัวละ 400 บาท`;
       }
       return isEn
         ? `${idx + 1}. ${name}: ${p.price} THB`
@@ -103,13 +103,13 @@
       ? [
           'Faculty of Engineering Workshop Shirt (Navy Blue):',
           '• Sizes S, M, L, XL: 380 THB',
-          '• Sizes 2XL, 3XL, 4XL: 400 THB',
+          '• Sizes 2XL, 3XL, 4XL, 5XL, 6XL: 400 THB',
           `• Official Measurements: ${specs}`
         ]
       : [
           'เสื้อช็อปคณะวิศวกรรมศาสตร์ (สีกรมท่า):',
           '• ไซส์ S, M, L, XL ราคาตัวละ 380 บาท',
-          '• ไซส์ 2XL, 3XL, 4XL ราคาตัวละ 400 บาท',
+          '• ไซส์ 2XL, 3XL, 4XL, 5XL, 6XL ราคาตัวละ 400 บาท',
           `• ขนาดจริง: ${specs}`
         ];
   }
@@ -123,13 +123,13 @@
           'Activity Polo Shirts (250 THB across all sizes):',
           '• Faculty of Engineering Activity Shirt (Maroon/Gold): 250 THB',
           '• University Activity Shirt (Yellow/Navy): 250 THB',
-          `• Official Sizes (SS–3XL): ${specs}`
+          `• Official Sizes (SS–6XL): ${specs}`
         ]
       : [
           'เสื้อโปโลกิจกรรม (ราคาตัวละ 250 บาทเท่ากันทุกไซส์):',
           '• เสื้อกิจกรรมคณะวิศวกรรมศาสตร์ (สีเลือดหมูขลิบเหลืองทอง): 250 บาท',
           '• เสื้อกิจกรรมมหาวิทยาลัย (สีเหลือง–กรมท่า): 250 บาท',
-          `• ขนาดจริง (SS–3XL): ${specs}`
+          `• ขนาดจริง (SS–6XL): ${specs}`
         ];
   }
 
@@ -144,14 +144,14 @@
     return isEn
       ? [
           'Official Shirt Measurements (Chest / Length in inches):',
-          `• Workshop Shirt (S–4XL): ${wSpecs}`,
-          `• Faculty & University Activity Shirts (SS–3XL): ${aSpecs}`,
+          `• Workshop Shirt (S–6XL): ${wSpecs}`,
+          `• Faculty & University Activity Shirts (SS–6XL): ${aSpecs}`,
           'Note: No on-site fitting booth is available. You can view exact measurements when picking a size in the product dialog.'
         ]
       : [
           'ขนาดไซส์เสื้อจริงบนเว็บไซต์ (รอบอก / ความยาว หน่วยนิ้ว):',
-          `• เสื้อช็อป (S–4XL): ${wSpecs}`,
-          `• เสื้อกิจกรรมคณะ & มหาวิทยาลัย (SS–3XL): ${aSpecs}`,
+          `• เสื้อช็อป (S–6XL): ${wSpecs}`,
+          `• เสื้อกิจกรรมคณะ & มหาวิทยาลัย (SS–6XL): ${aSpecs}`,
           'หมายเหตุ: ไม่มีจุดบริการลองไซส์เสื้อหน้างาน สามารถดูขนาดจริงของแต่ละไซส์ได้ตอนกดเลือกสินค้าครับ'
         ];
   }
@@ -206,7 +206,7 @@
         ]
       : [
           'เว็บไซต์นี้ไม่มีจุดบริการลองไซส์เสื้อหน้างานครับ',
-          'แนะนำให้วัดขนาดรอบอกเสื้อตัวที่สวมใส่พอดีอยู่แล้ว (หน่วยนิ้ว) แล้วเทียบกับขนาดรอบอกและความยาวจริงที่แสดงขึ้นให้ตอนกดเลือกไซส์สินค้า (เสื้อช็อป 36"–48" / เสื้อกิจกรรม 34"–46")'
+          'แนะนำให้วัดขนาดรอบอกเสื้อตัวที่สวมใส่พอดีอยู่แล้ว (หน่วยนิ้ว) แล้วเทียบกับขนาดรอบอกและความยาวจริงที่แสดงขึ้นให้ตอนกดเลือกไซส์สินค้า (เสื้อช็อป 36"–52" / เสื้อกิจกรรม 34"–52")'
         ];
   }
 
@@ -323,7 +323,7 @@
     },
     {
       id: 'sizes',
-      keywords: ['ไซส์', 'ไซต์', 'ขนาด', 'รอบอก', 'ความยาว', '2xl', '3xl', '4xl', 'size', 'chest', 'measurement'],
+      keywords: ['ไซส์', 'ไซต์', 'ขนาด', 'รอบอก', 'ความยาว', '2xl', '3xl', '4xl', '5xl', '6xl', 'size', 'chest', 'measurement'],
       handler: buildSizeReply
     },
     {

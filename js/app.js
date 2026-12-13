@@ -2136,7 +2136,7 @@
 
       ${stockAlertHtml}
 
-      <!-- 1. Stock Preparation, Auto Deduction & Restock Alerts (All 23 SKUs) -->
+      <!-- 1. Stock Preparation, Auto Deduction & Restock Alerts (All 31 SKUs) -->
       <div class="admin-section">
         <div class="admin-section-header">
           <div>

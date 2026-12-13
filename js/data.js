@@ -124,7 +124,9 @@ const SIZE_SPECS = {
     XL: { chest: '42"', length: '28"' },
     '2XL': { chest: '44"', length: '29"' },
     '3XL': { chest: '46"', length: '30"' },
-    '4XL': { chest: '48"', length: '31"' }
+    '4XL': { chest: '48"', length: '31"' },
+    '5XL': { chest: '50"', length: '32"' },
+    '6XL': { chest: '52"', length: '33"' }
   },
   activity: {
     SS: { chest: '34"', length: '26"' },
@@ -133,7 +135,10 @@ const SIZE_SPECS = {
     L: { chest: '40"', length: '29"' },
     XL: { chest: '42"', length: '30"' },
     '2XL': { chest: '44"', length: '30.5"' },
-    '3XL': { chest: '46"', length: '31"' }
+    '3XL': { chest: '46"', length: '31"' },
+    '4XL': { chest: '48"', length: '31.5"' },
+    '5XL': { chest: '50"', length: '32"' },
+    '6XL': { chest: '52"', length: '32.5"' }
   }
 };
 
@@ -154,11 +159,11 @@ const PRODUCT_CATALOG = [
     badgeType: 'primary',
     image: 'assets/workshop-shirt.jpg',
     sizeChartKey: 'workshop',
-    descriptionTh: 'เสื้อช็อปสีกรมท่าแขนสั้น กระเป๋าอกปักตราสัญลักษณ์ (แบบด้านหน้า–ด้านหลัง) ไซส์ S–XL ราคา 380 บาท / 2XL–4XL ราคา 400 บาท',
-    descriptionEn: 'Navy blue short-sleeve workshop shirt with chest pocket crest (front & back view). Sizes S–XL are 380 THB; 2XL–4XL are 400 THB.',
+    descriptionTh: 'เสื้อช็อปสีกรมท่าแขนสั้น กระเป๋าอกปักตราสัญลักษณ์ (แบบด้านหน้า–ด้านหลัง) ไซส์ S–XL ราคา 380 บาท / 2XL–6XL ราคา 400 บาท',
+    descriptionEn: 'Navy blue short-sleeve workshop shirt with chest pocket crest (front & back view). Sizes S–XL are 380 THB; 2XL–6XL are 400 THB.',
     variants: {
       majors: ENGINEERING_MAJORS,
-      sizes: ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'],
+      sizes: ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL'],
       sizePricing: {
         S: 380,
         M: 380,
@@ -166,11 +171,13 @@ const PRODUCT_CATALOG = [
         XL: 380,
         '2XL': 400,
         '3XL': 400,
-        '4XL': 400
+        '4XL': 400,
+        '5XL': 400,
+        '6XL': 400
       }
     },
-    metaChipsTh: ['S–XL: 380฿', '2XL–4XL: 400฿', 'อก 36"–48"'],
-    metaChipsEn: ['S–XL: 380 THB', '2XL–4XL: 400 THB', 'Chest 36"–48"']
+    metaChipsTh: ['S–XL: 380฿', '2XL–6XL: 400฿', 'อก 36"–52"'],
+    metaChipsEn: ['S–XL: 380 THB', '2XL–6XL: 400 THB', 'Chest 36"–52"']
   },
   {
     id: 'eng-faculty-activity-shirt',
@@ -186,13 +193,13 @@ const PRODUCT_CATALOG = [
     badgeType: 'accent',
     image: 'assets/faculty-shirt.jpg',
     sizeChartKey: 'activity',
-    descriptionTh: 'เสื้อโปโลสีเลือดหมูขลิบเหลืองทองประจำคณะวิศวกรรมศาสตร์ (RUTS Faculty of Engineering) ไซส์ SS–3XL ราคาตัวละ 250 บาท',
-    descriptionEn: 'Crimson maroon polo shirt with gold trim for Faculty of Engineering activities (RUTS). Sizes SS–3XL, 250 THB each.',
+    descriptionTh: 'เสื้อโปโลสีเลือดหมูขลิบเหลืองทองประจำคณะวิศวกรรมศาสตร์ (RUTS Faculty of Engineering) ไซส์ SS–6XL ราคาตัวละ 250 บาท',
+    descriptionEn: 'Crimson maroon polo shirt with gold trim for Faculty of Engineering activities (RUTS). Sizes SS–6XL, 250 THB each.',
     variants: {
-      sizes: ['SS', 'S', 'M', 'L', 'XL', '2XL', '3XL']
+      sizes: ['SS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL']
     },
-    metaChipsTh: ['ทุกไซส์ 250฿', 'SS - 3XL', 'อก 34"–46"'],
-    metaChipsEn: ['All sizes 250 THB', 'SS - 3XL', 'Chest 34"–46"']
+    metaChipsTh: ['ทุกไซส์ 250฿', 'SS - 6XL', 'อก 34"–52"'],
+    metaChipsEn: ['All sizes 250 THB', 'SS - 6XL', 'Chest 34"–52"']
   },
   {
     id: 'uni-activity-shirt',
@@ -208,13 +215,13 @@ const PRODUCT_CATALOG = [
     badgeType: 'dark',
     image: 'assets/university-shirt.jpg',
     sizeChartKey: 'activity',
-    descriptionTh: 'เสื้อโปโลสีเหลือง–กรมท่าแขนปล่อย (RUTS) สำหรับกิจกรรมมหาวิทยาลัย ไซส์ SS–3XL ราคาตัวละ 250 บาท',
-    descriptionEn: 'Yellow & navy activity polo shirt (RUTS) for university-wide events. Sizes SS–3XL, 250 THB each.',
+    descriptionTh: 'เสื้อโปโลสีเหลือง–กรมท่าแขนปล่อย (RUTS) สำหรับกิจกรรมมหาวิทยาลัย ไซส์ SS–6XL ราคาตัวละ 250 บาท',
+    descriptionEn: 'Yellow & navy activity polo shirt (RUTS) for university-wide events. Sizes SS–6XL, 250 THB each.',
     variants: {
-      sizes: ['SS', 'S', 'M', 'L', 'XL', '2XL', '3XL']
+      sizes: ['SS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL']
     },
-    metaChipsTh: ['ทุกไซส์ 250฿', 'SS - 3XL', 'อก 34"–46"'],
-    metaChipsEn: ['All sizes 250 THB', 'SS - 3XL', 'Chest 34"–46"']
+    metaChipsTh: ['ทุกไซส์ 250฿', 'SS - 6XL', 'อก 34"–52"'],
+    metaChipsEn: ['All sizes 250 THB', 'SS - 6XL', 'Chest 34"–52"']
   },
   {
     id: 'male-student-kit',
@@ -282,14 +289,14 @@ const FAQ_DATA = [
   {
     qTh: 'ไม่มีจุดบริการลองไซส์เสื้อ จะเลือกไซส์อย่างไรให้พอดี?',
     qEn: 'Since there is no fitting booth, how should I choose the right size?',
-    aTh: 'ไม่มีบริการลองไซส์หน้างานครับ เมื่อกดเลือกสินค้าแต่ละแบบ ระบบจะแสดงขนาดรอบอกและความยาวจริงของแต่ละไซส์ให้ดูทันที (เสื้อช็อป S–4XL รอบอก 36"–48" และเสื้อกิจกรรม SS–3XL รอบอก 34"–46")',
-    aEn: 'Measure the chest width (in inches) of a shirt that fits you comfortably. When selecting a shirt in the catalog, the exact chest and length measurements for each size will be displayed (Workshop S–4XL: 36"–48"; Activity SS–3XL: 34"–46").'
+    aTh: 'ไม่มีบริการลองไซส์หน้างานครับ เมื่อกดเลือกสินค้าแต่ละแบบ ระบบจะแสดงขนาดรอบอกและความยาวจริงของแต่ละไซส์ให้ดูทันที (เสื้อช็อป S–6XL รอบอก 36"–52" และเสื้อกิจกรรม SS–6XL รอบอก 34"–52")',
+    aEn: 'Measure the chest width (in inches) of a shirt that fits you comfortably. When selecting a shirt in the catalog, the exact chest and length measurements for each size will be displayed (Workshop S–6XL: 36"–52"; Activity SS–6XL: 34"–52").'
   },
   {
     qTh: 'ทำไมเสื้อช็อปไซส์ 2XL ขึ้นไปจึงราคา 400 บาท?',
     qEn: 'Why are workshop shirts in sizes 2XL and above priced at 400 THB?',
-    aTh: 'เสื้อช็อปไซส์ S–XL (รอบอก 36"–42") ราคาตัวละ 380 บาท ส่วนไซส์ขนาดพิเศษ 2XL, 3XL และ 4XL (รอบอก 44"–48") ราคาตัวละ 400 บาท โดยระบบจะคำนวณราคาตามไซส์ที่เลือกให้อัตโนมัติ',
-    aEn: 'Workshop shirt sizes S–XL (36"–42" chest) cost 380 THB, while extended sizes 2XL, 3XL, and 4XL (44"–48" chest) cost 400 THB. The system calculates the price automatically upon selection.'
+    aTh: 'เสื้อช็อปไซส์ S–XL (รอบอก 36"–42") ราคาตัวละ 380 บาท ส่วนไซส์ขนาดพิเศษ 2XL–6XL (รอบอก 44"–52") ราคาตัวละ 400 บาท โดยระบบจะคำนวณราคาตามไซส์ที่เลือกให้อัตโนมัติ',
+    aEn: 'Workshop shirt sizes S–XL (36"–42" chest) cost 380 THB, while extended sizes 2XL–6XL (44"–52" chest) cost 400 THB. The system calculates the price automatically upon selection.'
   },
   {
     qTh: 'ชุดอุปกรณ์นักศึกษาชาย และอุปกรณ์นักศึกษาหญิง ได้รับอะไรบ้าง?',

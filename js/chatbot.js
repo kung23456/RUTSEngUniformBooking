@@ -213,14 +213,16 @@
   function buildDeliveryReply(isEn) {
     return isEn
       ? [
-          'Delivery & Pickup Options:',
-          '1. Self-Pickup at Faculty of Engineering: Free (Round 1: 15–17 Jul 2026, Round 2: 18–19 Jul 2026, or Semester 1/2569 opening week). Bring your Booking ID and student/national ID.',
-          `2. EMS Postal Delivery: Flat fee +${SHIPPING_FEE} THB (enter your full shipping address in Step 1).`
+          'Pickup Location & Contact:',
+          `• Contact Office: ${ADMIN_CONFIG.officeLocationEn}`,
+          '• Self-Pickup: Present your Booking ID (e.g., ENG-2569-XXXX) or a screenshot of your order slip at Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering on schedule, or check status in "Track Order".',
+          `• EMS Postal Delivery: Flat fee +${SHIPPING_FEE} THB (enter your shipping address in Step 1).`
         ]
       : [
-          'รูปแบบการรับสินค้าและค่าจัดส่ง:',
-          '1. รับด้วยตนเองที่คณะวิศวกรรมศาสตร์: ฟรีค่าธรรมเนียม (เลือกรอบ 15–17 ก.ค. 2569, 18–19 ก.ค. 2569 หรือสัปดาห์เปิดภาคเรียน) นำรหัสใบจองและบัตร นศ./บัตรประชาชนมารับ',
-          `2. จัดส่งทางพัสดุ EMS: ค่าจัดส่งเหมาจ่าย +${SHIPPING_FEE} บาท (กรอกที่อยู่จัดส่งในขั้นตอนที่ 1)`
+          'ช่องทางรับสินค้าและติดต่อสำนักงาน:',
+          `• ติดต่อได้ที่: ${ADMIN_CONFIG.officeLocationTh}`,
+          '• การรับสินค้า: แจ้งนำรหัสสั่งจอง (เช่น ENG-2569-XXXX) หรือแคปรูปใบสั่งจองจากระบบ มารับสินค้าที่ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ ตามกำหนดการ หรือตรวจสอบสถานะการจัดเตรียมได้ในเมนู "ติดตามสถานะ"',
+          `• จัดส่งทางพัสดุ EMS: ค่าจัดส่งเหมาจ่าย +${SHIPPING_FEE} บาท (กรอกที่อยู่จัดส่งในขั้นตอนที่ 1)`
         ];
   }
 
@@ -231,14 +233,30 @@
           '1. Choose your shirt/kit sizes in the Catalog and add them to Cart.',
           '2. Fill in student details & delivery method, then click to review the net order summary.',
           '3. Transfer the exact net amount to Krungthai Bank (663-4-67509-0), upload your slip, fill in transfer time/ref, and click "Run Preliminary Slip Check".',
-          '4. Click "Confirm Payment & Issue Booking Slip" to get your Booking ID (ENG-2569-XXXX) and track status anytime.'
+          '4. Click "Confirm Payment & Issue Booking Slip" to get your Booking ID (ENG-2569-XXXX). Bring the Booking ID or slip screenshot to Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering.'
         ]
       : [
           'ขั้นตอนการสั่งจอง 4 ขั้นตอน:',
           '1. เลือกเสื้อหรือชุดอุปกรณ์ที่ต้องการจากรายการสินค้า (กดเลือกไซส์/สาขา) แล้วเพิ่มลงตะกร้า',
           '2. กรอกข้อมูลนักศึกษาและเลือกรับที่คณะหรือส่ง EMS จากนั้นกด "สรุปยอดการสั่งจองก่อนยืนยัน"',
           '3. โอนเงินเข้าบัญชีธนาคารกรุงไทย (663-4-67509-0) แนบไฟล์สลิป กรอกยอด/เวลา/รหัสอ้างอิง แล้วกด "ตรวจสอบสลิปเบื้องต้น"',
-          '4. กด "ยืนยันการโอนเงินและออกใบสั่งจอง" เพื่อรับรหัสใบจอง (ENG-2569-XXXX) และติดตามสถานะในเว็บได้ทันที'
+          '4. กด "ยืนยันการโอนเงินและออกใบสั่งจอง" แล้วแจ้งนำรหัสสั่งจองหรือแคปรูปใบสั่งจองมารับสินค้าที่ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์'
+        ];
+  }
+
+  function buildContactAdminReply(isEn) {
+    return isEn
+      ? [
+          'Contact & Administration:',
+          `• Contact Office: ${ADMIN_CONFIG.officeLocationEn}`,
+          `• System Administrator: ${ADMIN_CONFIG.roleTitleEn}`,
+          `• Website QR Code & Admin Portal are available at the bottom footer and top navigation bar.`
+        ]
+      : [
+          'ช่องทางการติดต่อและผู้ดูแลระบบ:',
+          `• ช่องทางการติดต่อ: ${ADMIN_CONFIG.officeLocationTh}`,
+          `• ผู้ดูแลระบบ: ${ADMIN_CONFIG.roleTitleTh}`,
+          '• สามารถสแกน/ดาวน์โหลด QR Code ของเว็บไซต์ได้ที่ส่วนท้ายหน้าเว็บ และเข้าสู่หน้าผู้ดูแลระบบผ่านปุ่ม "ผู้ดูแลระบบ"'
         ];
   }
 
@@ -246,18 +264,21 @@
     const stepNamesTh = [
       '',
       'บันทึกข้อมูลสั่งจองแล้ว',
-      'แนบสลิปและตรวจสอบเบื้องต้นแล้ว (รอเจ้าหน้าที่คณะยืนยันยอด)',
-      'กำลังจัดเตรียมสินค้า',
-      'พร้อมรับสินค้า / จัดส่งเรียบร้อย'
+      'แนบสลิปและตรวจสอบเบื้องต้นแล้ว (รอเจ้าหน้าที่ตรวจสอบยอด)',
+      'กำลังจัดเตรียมสินค้า (พร้อมเบิกที่อาคารศรีวิศววิทยา ชั้น 3)',
+      'พร้อมรับสินค้าที่อาคารศรีวิศววิทยา ชั้น 3 / จัดส่ง',
+      'รับสินค้าและตัดระบบเรียบร้อยแล้ว'
     ];
     const stepNamesEn = [
       '',
       'Order Submitted',
       'Slip Pre-Checked (Pending staff verification)',
       'Preparing Items',
-      'Ready for Pickup / Shipped'
+      'Ready for Pickup (Sriwitsawawittaya 3F) / Shipped',
+      'Picked Up & Deducted from System'
     ];
-    const statusText = (isEn ? stepNamesEn : stepNamesTh)[order.statusStep] || '-';
+    const effectiveStep = order.pickedUp ? 5 : order.statusStep;
+    const statusText = (isEn ? stepNamesEn : stepNamesTh)[effectiveStep] || '-';
     const itemsText = (order.items || [])
       .map((i) => `• ${isEn ? i.nameEn || i.name : i.name} × ${i.qty}`)
       .join('\n');
@@ -319,6 +340,14 @@
         'ปัญญาประดิษฐ์', 'นวัตกรรมดิจิทัล', 'major', 'curriculum', 'curricula', 'program', 'department'
       ],
       handler: buildMajorsReply
+    },
+    {
+      id: 'contact',
+      keywords: [
+        'ติดต่อ', 'สำนักงานคณบดี', 'ศรีวิศววิทยา', 'ชั้น 3', 'ผู้ดูแล', 'หัวหน้าสำนักงาน',
+        'qr', 'คิวอาร์', 'contact', 'dean', 'admin', 'office', 'building', 'floor'
+      ],
+      handler: buildContactAdminReply
     },
     {
       id: 'delivery',

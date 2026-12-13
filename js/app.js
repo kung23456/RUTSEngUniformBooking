@@ -8,7 +8,7 @@
 
   const STORAGE_KEYS = {
     CART: 'eng_gear_cart_v3',
-    ORDERS: 'eng_gear_orders_v3',
+    ORDERS: 'eng_gear_orders_v4',
     THEME: 'eng_gear_theme_v1',
     LANG: 'eng_gear_lang_v1'
   };
@@ -19,18 +19,18 @@
   const PICKUP_SLOTS = [
     {
       id: 'slot1',
-      th: 'รอบที่ 1: 15–17 ก.ค. 2569 (09.00–16.30 น. คณะวิศวกรรมศาสตร์)',
-      en: 'Round 1: 15–17 Jul 2026 (09:00–16:30, Faculty of Engineering)'
+      th: 'รอบที่ 1: 15–17 ก.ค. 2569 (09.00–16.30 น. อาคารศรีวิศววิทยา ชั้น 3)',
+      en: 'Round 1: 15–17 Jul 2026 (09:00–16:30, Sriwitsawawittaya Bldg, 3F)'
     },
     {
       id: 'slot2',
-      th: 'รอบที่ 2: 18–19 ก.ค. 2569 (09.00–16.30 น. คณะวิศวกรรมศาสตร์)',
-      en: 'Round 2: 18–19 Jul 2026 (09:00–16:30, Faculty of Engineering)'
+      th: 'รอบที่ 2: 18–19 ก.ค. 2569 (09.00–16.30 น. อาคารศรีวิศววิทยา ชั้น 3)',
+      en: 'Round 2: 18–19 Jul 2026 (09:00–16:30, Sriwitsawawittaya Bldg, 3F)'
     },
     {
       id: 'slot3',
-      th: 'รับในสัปดาห์เปิดภาคเรียนที่ 1/2569',
-      en: 'Opening Week of Semester 1/2569'
+      th: 'รับในสัปดาห์เปิดภาคเรียนที่ 1/2569 (อาคารศรีวิศววิทยา ชั้น 3)',
+      en: 'Opening Week of Semester 1/2569 (Sriwitsawawittaya Bldg, 3F)'
     }
   ];
 
@@ -59,7 +59,10 @@
     slipFileMeta: null,
     slipVerified: false,
     lastReceiptOrder: null,
-    lastTrackedOrder: null
+    lastTrackedOrder: null,
+    adminAuthenticated: false,
+    adminFilter: 'all',
+    adminSelectedOrderId: null
   };
 
   // ---------- Storage & Utility Helpers ----------
@@ -216,6 +219,10 @@
 
     if (window.EngChatbot && typeof window.EngChatbot.syncLanguage === 'function') {
       window.EngChatbot.syncLanguage();
+    }
+
+    if (state.adminAuthenticated && document.getElementById('adminModal').classList.contains('open')) {
+      renderAdminDashboard();
     }
   }
 
@@ -975,12 +982,16 @@
       slipFileName: state.slipFileMeta.name,
       slipDataUrl: state.slipFileMeta.dataUrl,
       statusStep: 2,
+      pickedUp: false,
+      pickedUpAt: null,
+      pickedUpBy: null,
       createdAt: timestamp,
       total: grandTotal,
       items: state.cart.map((item) => ({
         productId: item.productId,
         name: item.name,
         nameEn: item.nameEn,
+        size: item.size || null,
         summary: formatCartItemSummary(item),
         qty: item.qty,
         unitPrice: item.unitPrice
@@ -1156,6 +1167,9 @@
   function renderTrackingResult(order) {
     const container = document.getElementById('trackResultContainer');
     const isEn = state.lang === 'en';
+    const isPickedUp = Boolean(order.pickedUp);
+    const effectiveStep = isPickedUp ? 5 : order.statusStep;
+
     const steps = [
       {
         num: 1,
@@ -1165,7 +1179,7 @@
       {
         num: 2,
         title: isEn ? 'Slip Pre-Checked' : 'แนบสลิป & ตรวจเบื้องต้น',
-        sub: isEn ? 'Pending staff verification' : 'รอเจ้าหน้าที่คณะยืนยันยอด'
+        sub: isEn ? 'Pending staff verification' : 'รอเจ้าหน้าที่ตรวจสอบยอด'
       },
       {
         num: 3,
@@ -1174,12 +1188,19 @@
       },
       {
         num: 4,
-        title: isEn ? 'Ready for Pickup / Shipped' : 'พร้อมรับสินค้า / จัดส่ง',
-        sub:
-          order.deliveryMethod === 'pickup'
+        title: isPickedUp
+          ? isEn
+            ? 'Picked Up (Completed)'
+            : 'เบิกของ & ตัดระบบแล้ว'
+          : isEn
+            ? 'Ready for Pickup / Shipped'
+            : 'พร้อมรับสินค้า / จัดส่ง',
+        sub: isPickedUp
+          ? `${isEn ? 'Deducted at' : 'ตัดระบบเมื่อ'} ${order.pickedUpAt || '-'}`
+          : order.deliveryMethod === 'pickup'
             ? isEn
-              ? 'Pickup at Faculty of Engineering'
-              : 'รับได้ที่คณะวิศวกรรมศาสตร์'
+              ? 'Sriwitsawawittaya Bldg, 3rd Floor'
+              : 'อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์'
             : isEn
               ? 'Dispatched via EMS'
               : 'จัดส่งพัสดุแล้ว'
@@ -1189,11 +1210,11 @@
     const stepperHtml = steps
       .map((s) => {
         let cls = '';
-        if (s.num < order.statusStep) cls = 'done';
-        else if (s.num === order.statusStep) cls = 'current';
+        if (s.num < effectiveStep) cls = 'done';
+        else if (s.num === effectiveStep) cls = 'current';
         return `
           <div class="stepper-step ${cls}">
-            <div class="stepper-dot">${s.num < order.statusStep ? '✓' : s.num}</div>
+            <div class="stepper-dot">${s.num < effectiveStep ? '✓' : s.num}</div>
             <div class="stepper-label">${escapeHtml(s.title)}</div>
             <div class="stepper-sub">${escapeHtml(s.sub)}</div>
           </div>
@@ -1208,12 +1229,17 @@
       )
       .join('');
 
+    const pickupBadgeHtml = isPickedUp
+      ? `<span class="badge badge-success" style="margin-top:6px;">${isEn ? `Deducted & Picked Up (${escapeHtml(order.pickedUpAt || '')})` : `เบิกของและตัดระบบแล้ว (${escapeHtml(order.pickedUpAt || '')})`}</span>`
+      : '';
+
     container.innerHTML = `
       <div style="border:1px solid var(--border);border-radius:10px;padding:18px;background:var(--bg-card);">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--border);">
           <div>
             <span style="font-size:0.78rem;color:var(--text-muted);">${isEn ? 'Booking ID' : 'รหัสใบสั่งจอง'}</span>
             <h4 class="mono" style="font-size:1.15rem;color:var(--primary);">${escapeHtml(order.orderId)}</h4>
+            ${pickupBadgeHtml}
           </div>
           <div style="text-align:right;font-size:0.86rem;">
             <div><strong>${escapeHtml(order.studentName)}</strong> (<span class="mono">${escapeHtml(order.studentId)}</span>)</div>
@@ -1230,6 +1256,498 @@
         </div>
       </div>
     `;
+  }
+
+  // ---------- Admin Portal (Purchase Summary CSV Export + Pickup Deduction) ----------
+  function pureJsSha256(ascii) {
+    const rightRotate = (val, amt) => (val >>> amt) | (val << (32 - amt));
+    const maxWord = Math.pow(2, 32);
+    let result = '';
+    const words = [];
+    const asciiBitLength = ascii.length * 8;
+    let hash = (pureJsSha256.h = pureJsSha256.h || []);
+    const k = (pureJsSha256.k = pureJsSha256.k || []);
+    let primeCounter = k.length;
+    const isComposite = {};
+    for (let candidate = 2; primeCounter < 64; candidate++) {
+      if (!isComposite[candidate]) {
+        for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+        hash[primeCounter] = (Math.pow(candidate, 0.5) * maxWord) | 0;
+        k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
+      }
+    }
+    ascii += '\x80';
+    while ((ascii.length % 64) - 56) ascii += '\x00';
+    for (let i = 0; i < ascii.length; i++) {
+      const j = ascii.charCodeAt(i);
+      words[i >> 2] |= j << (((3 - i) % 4) * 8);
+    }
+    words[words.length] = (asciiBitLength / maxWord) | 0;
+    words[words.length] = asciiBitLength;
+    for (let j = 0; j < words.length; ) {
+      const w = words.slice(j, (j += 16));
+      const oldHash = hash;
+      hash = hash.slice(0, 8);
+      for (let i = 0; i < 64; i++) {
+        const w15 = w[i - 15];
+        const w2 = w[i - 2];
+        const a = hash[0];
+        const e = hash[4];
+        const temp1 =
+          hash[7] +
+          (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
+          ((e & hash[5]) ^ (~e & hash[6])) +
+          k[i] +
+          (w[i] =
+            i < 16
+              ? w[i]
+              : (w[i - 16] +
+                  (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) +
+                  w[i - 7] +
+                  (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) |
+                0);
+        const temp2 =
+          (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) +
+          ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+        hash = [(temp1 + temp2) | 0].concat(hash);
+        hash[4] = (hash[4] + temp1) | 0;
+      }
+      for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+    }
+    for (let i = 0; i < 8; i++) {
+      for (let j = 3; j + 1; j--) {
+        const b = (hash[i] >> (j * 8)) & 255;
+        result += (b < 16 ? '0' : '') + b.toString(16);
+      }
+    }
+    pureJsSha256.h = [];
+    return result;
+  }
+
+  async function sha256Hex(text) {
+    if (window.crypto && window.crypto.subtle) {
+      try {
+        const data = new TextEncoder().encode(text);
+        const buf = await window.crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(buf))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+      } catch {
+        // Fallback below
+      }
+    }
+    const utf8 = unescape(encodeURIComponent(text));
+    return pureJsSha256(utf8);
+  }
+
+  function openAdminModal() {
+    document.getElementById('adminLoginView').classList.toggle('hidden', state.adminAuthenticated);
+    document.getElementById('adminDashboardView').classList.toggle('hidden', !state.adminAuthenticated);
+    if (state.adminAuthenticated) {
+      renderAdminDashboard();
+    } else {
+      document.getElementById('adminPasswordInput').value = '';
+    }
+    openOverlay('adminModal');
+    if (!state.adminAuthenticated) {
+      setTimeout(() => document.getElementById('adminPasswordInput')?.focus(), 100);
+    }
+  }
+
+  async function handleAdminLogin(e) {
+    e.preventDefault();
+    const pwd = document.getElementById('adminPasswordInput').value;
+    const digest = await sha256Hex(pwd);
+    if (digest === ADMIN_CONFIG.passwordSha256) {
+      state.adminAuthenticated = true;
+      document.getElementById('adminLoginView').classList.add('hidden');
+      document.getElementById('adminDashboardView').classList.remove('hidden');
+      renderAdminDashboard();
+      showToast(
+        state.lang === 'en'
+          ? 'Signed in as Faculty Administrator'
+          : 'เข้าสู่ระบบผู้ดูแลระบบเรียบร้อยแล้ว'
+      );
+    } else {
+      showToast(
+        state.lang === 'en' ? 'Incorrect administrator password' : 'รหัสผ่านผู้ดูแลระบบไม่ถูกต้อง'
+      );
+      document.getElementById('adminPasswordInput').select();
+    }
+  }
+
+  function buildPurchaseSummary() {
+    const map = new Map();
+    state.orders.forEach((order) => {
+      (order.items || []).forEach((item) => {
+        const sizeLabel = item.size || '-';
+        const key = `${item.productId || item.name}::${sizeLabel}`;
+        if (!map.has(key)) {
+          map.set(key, {
+            productId: item.productId || '',
+            nameTh: item.name,
+            nameEn: item.nameEn || item.name,
+            size: sizeLabel,
+            totalQty: 0,
+            pickedUpQty: 0,
+            totalAmount: 0
+          });
+        }
+        const entry = map.get(key);
+        entry.totalQty += Number(item.qty || 0);
+        if (order.pickedUp) entry.pickedUpQty += Number(item.qty || 0);
+        entry.totalAmount += Number(item.unitPrice || 0) * Number(item.qty || 0);
+      });
+    });
+    return Array.from(map.values()).sort((a, b) => a.nameTh.localeCompare(b.nameTh, 'th'));
+  }
+
+  function downloadCsv(filename, headers, rows) {
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const csvContent =
+      '\uFEFF' +
+      [headers.map(escapeCsv).join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  function getAdminOrderStatusBadge(order, isEn) {
+    if (order.pickedUp) {
+      return `<span class="badge badge-success">${isEn ? 'Picked Up / Deducted' : 'เบิกของ/ตัดระบบแล้ว'}</span>`;
+    }
+    if (order.statusStep >= 4) {
+      return `<span class="badge badge-primary">${isEn ? 'Ready for Pickup' : 'พร้อมรับสินค้า'}</span>`;
+    }
+    if (order.statusStep === 3) {
+      return `<span class="badge badge-accent">${isEn ? 'Preparing' : 'กำลังจัดเตรียม'}</span>`;
+    }
+    return `<span class="badge badge-dark">${isEn ? 'Pending Check' : 'รอตรวจสอบสลิป'}</span>`;
+  }
+
+  function renderAdminDashboard() {
+    const dash = document.getElementById('adminDashboardView');
+    if (!dash) return;
+    const isEn = state.lang === 'en';
+
+    const totalOrders = state.orders.length;
+    const totalRevenue = state.orders.reduce((s, o) => s + Number(o.total || 0), 0);
+    const pickedUpCount = state.orders.filter((o) => o.pickedUp).length;
+    const pendingPickupCount = totalOrders - pickedUpCount;
+
+    const summaryRows = buildPurchaseSummary();
+    const summaryTableRows = summaryRows
+      .map(
+        (r) => `
+        <tr>
+          <td><strong>${escapeHtml(isEn ? r.nameEn : r.nameTh)}</strong></td>
+          <td class="mono">${escapeHtml(r.size)}</td>
+          <td class="mono"><strong>${r.totalQty}</strong></td>
+          <td class="mono">${r.pickedUpQty}</td>
+          <td class="mono">${r.totalQty - r.pickedUpQty}</td>
+          <td class="mono" style="text-align:right;">${formatBaht(r.totalAmount)}</td>
+        </tr>
+      `
+      )
+      .join('');
+
+    const filteredOrders = state.orders.filter((o) => {
+      if (state.adminFilter === 'pickedup') return Boolean(o.pickedUp);
+      if (state.adminFilter === 'pending') return !o.pickedUp && o.statusStep < 4;
+      if (state.adminFilter === 'ready') return !o.pickedUp && o.statusStep >= 4;
+      return true;
+    });
+
+    const ordersTableRows = filteredOrders
+      .map((o) => {
+        const itemsText = (o.items || []).map((i) => `${getCartItemName(i)} (${i.size || '-'}) ×${i.qty}`).join(', ');
+        return `
+          <tr>
+            <td class="mono"><strong>${escapeHtml(o.orderId)}</strong></td>
+            <td>
+              <div>${escapeHtml(o.studentName)}</div>
+              <div class="mono" style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(o.studentId)}</div>
+            </td>
+            <td style="font-size:0.8rem;">${escapeHtml(itemsText)}</td>
+            <td class="mono">${formatBaht(o.total)}</td>
+            <td>${getAdminOrderStatusBadge(o, isEn)}</td>
+            <td class="no-print">
+              <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                ${
+                  !o.pickedUp
+                    ? `<button type="button" class="btn btn-primary btn-sm" data-admin-deduct="${escapeHtml(o.orderId)}">${isEn ? 'Deduct' : 'ตัดเบิกของ'}</button>`
+                    : `<span class="mono" style="font-size:0.74rem;color:var(--success);">${escapeHtml(o.pickedUpAt || '')}</span>`
+                }
+                ${
+                  !o.pickedUp && o.statusStep < 4
+                    ? `<button type="button" class="btn btn-outline btn-sm" data-admin-ready="${escapeHtml(o.orderId)}">${isEn ? 'Mark Ready' : 'พร้อมรับ'}</button>`
+                    : ''
+                }
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const selectedOrder = state.adminSelectedOrderId
+      ? state.orders.find((o) => o.orderId === state.adminSelectedOrderId)
+      : null;
+
+    dash.innerHTML = `
+      <div class="admin-section-header no-print">
+        <div>
+          <strong style="color:var(--secondary);">${escapeHtml(isEn ? ADMIN_CONFIG.roleTitleEn : ADMIN_CONFIG.roleTitleTh)}</strong>
+          <div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(isEn ? ADMIN_CONFIG.officeLocationEn : ADMIN_CONFIG.officeLocationTh)}</div>
+        </div>
+        <button type="button" id="adminLogoutBtn" class="btn btn-outline btn-sm">${escapeHtml(t('adminLogoutBtn'))}</button>
+      </div>
+
+      <div class="admin-kpi-grid">
+        <div class="admin-kpi-card">
+          <div class="admin-kpi-val">${totalOrders}</div>
+          <div class="admin-kpi-lbl">${isEn ? 'Total Orders' : 'ใบสั่งจองทั้งหมด'}</div>
+        </div>
+        <div class="admin-kpi-card">
+          <div class="admin-kpi-val">${formatBaht(totalRevenue)}</div>
+          <div class="admin-kpi-lbl">${isEn ? 'Total Amount' : 'ยอดรวมทั้งหมด'}</div>
+        </div>
+        <div class="admin-kpi-card">
+          <div class="admin-kpi-val">${pendingPickupCount}</div>
+          <div class="admin-kpi-lbl">${isEn ? 'Pending Pickup' : 'รอรับ / ยังไม่เบิก'}</div>
+        </div>
+        <div class="admin-kpi-card">
+          <div class="admin-kpi-val" style="color:var(--success);">${pickedUpCount}</div>
+          <div class="admin-kpi-lbl">${isEn ? 'Picked Up (Deducted)' : 'เบิกของ/ตัดระบบแล้ว'}</div>
+        </div>
+      </div>
+
+      <!-- 1. Purchase Order Summary & Download -->
+      <div class="admin-section">
+        <div class="admin-section-header">
+          <div>
+            <h4 style="color:var(--secondary);">${isEn ? '1. Order Summary for Purchasing (By Item & Size)' : '1. สรุปยอดสั่งจองรวมแยกตามสินค้าและไซส์ (สำหรับนำไปสั่งของ)'}</h4>
+            <p style="font-size:0.8rem;color:var(--text-muted);">${isEn ? 'Download CSV (Excel Thai UTF-8) or print summary for production/procurement.' : 'ดาวน์โหลดไฟล์ CSV (เปิดใน Excel ได้ทันที) หรือพิมพ์เอกสารสรุปยอดเพื่อสั่งผลิต/สั่งของ'}</p>
+          </div>
+          <div class="admin-toolbar no-print">
+            <button type="button" id="adminExportSummaryBtn" class="btn btn-primary btn-sm">${isEn ? 'Download Purchase Summary (CSV)' : 'โหลดสรุปยอดสั่งของ (CSV)'}</button>
+            <button type="button" id="adminExportOrdersBtn" class="btn btn-outline btn-sm">${isEn ? 'Download All Orders (CSV)' : 'โหลดใบสั่งจองทั้งหมด (CSV)'}</button>
+            <button type="button" id="adminPrintBtn" class="btn btn-ghost btn-sm">${isEn ? 'Print' : 'พิมพ์สรุปยอด'}</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>${isEn ? 'Item' : 'รายการสินค้า'}</th>
+                <th>${isEn ? 'Size' : 'ไซส์'}</th>
+                <th>${isEn ? 'Total Qty' : 'จำนวนสั่งจองรวม'}</th>
+                <th>${isEn ? 'Deducted' : 'เบิกแล้ว'}</th>
+                <th>${isEn ? 'Remaining' : 'คงเหลือรอเบิก'}</th>
+                <th style="text-align:right;">${isEn ? 'Subtotal' : 'มูลค่ารวม'}</th>
+              </tr>
+            </thead>
+            <tbody>${summaryTableRows || `<tr><td colspan="6" style="text-align:center;">${isEn ? 'No order data' : 'ยังไม่มีข้อมูลสั่งจอง'}</td></tr>`}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 2. Pickup Verification & Deduction -->
+      <div class="admin-section no-print">
+        <div class="admin-section-header">
+          <div>
+            <h4 style="color:var(--secondary);">${isEn ? '2. Pickup Verification & System Deduction' : '2. ตรวจสอบรหัสสั่งจองเพื่อขอเบิกของและตัดระบบ'}</h4>
+            <p style="font-size:0.8rem;color:var(--text-muted);">${isEn ? 'Enter Booking ID (e.g. ENG-2569-0101) or Student ID presented by the student to verify items and deduct.' : 'กรอกรหัสสั่งจอง (เช่น ENG-2569-0101) หรือรหัสนักศึกษาที่ผู้มารับยื่นเพื่อตรวจสอบรายการและกดตัดระบบ'}</p>
+          </div>
+        </div>
+        <form id="adminPickupForm" class="track-search-bar" style="margin-bottom:12px;">
+          <input type="text" id="adminPickupQuery" class="form-control mono" placeholder="${isEn ? 'Enter Booking ID or Student ID...' : 'ระบุรหัสใบสั่งจอง หรือ รหัสนักศึกษา...'}" value="${escapeHtml(selectedOrder ? selectedOrder.orderId : '')}" />
+          <button type="submit" class="btn btn-accent">${isEn ? 'Lookup Order' : 'ตรวจสอบใบจอง'}</button>
+        </form>
+        <div id="adminPickupResult">
+          ${renderAdminPickupDetail(selectedOrder, isEn)}
+        </div>
+      </div>
+
+      <!-- 3. All Orders Management Table -->
+      <div class="admin-section">
+        <div class="admin-section-header">
+          <h4 style="color:var(--secondary);">${isEn ? '3. All Reservations' : '3. รายการใบสั่งจองทั้งหมด'}</h4>
+          <div class="filter-tabs no-print">
+            <button type="button" class="filter-tab ${state.adminFilter === 'all' ? 'active' : ''}" data-admin-filter="all">${isEn ? 'All' : 'ทั้งหมด'}</button>
+            <button type="button" class="filter-tab ${state.adminFilter === 'pending' ? 'active' : ''}" data-admin-filter="pending">${isEn ? 'Preparing' : 'รอตรวจ/เตรียมของ'}</button>
+            <button type="button" class="filter-tab ${state.adminFilter === 'ready' ? 'active' : ''}" data-admin-filter="ready">${isEn ? 'Ready' : 'พร้อมรับ/ยังไม่เบิก'}</button>
+            <button type="button" class="filter-tab ${state.adminFilter === 'pickedup' ? 'active' : ''}" data-admin-filter="pickedup">${isEn ? 'Deducted' : 'เบิกของแล้ว'}</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>${isEn ? 'Booking ID' : 'รหัสใบจอง'}</th>
+                <th>${isEn ? 'Student' : 'ผู้สั่งจอง'}</th>
+                <th>${isEn ? 'Items' : 'รายการสินค้า'}</th>
+                <th>${isEn ? 'Total' : 'ยอดโอน'}</th>
+                <th>${isEn ? 'Status' : 'สถานะ'}</th>
+                <th class="no-print">${isEn ? 'Action' : 'จัดการ / ตัดเบิก'}</th>
+              </tr>
+            </thead>
+            <tbody>${ordersTableRows || `<tr><td colspan="6" style="text-align:center;">${isEn ? 'No matching orders' : 'ไม่พบรายการในตัวกรองนี้'}</td></tr>`}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    bindAdminDashboardEvents();
+  }
+
+  function renderAdminPickupDetail(order, isEn) {
+    if (!order) {
+      return `<p style="font-size:0.84rem;color:var(--text-muted);">${
+        isEn ? 'Enter a Booking ID above to inspect items and deduct from the system.' : 'กรุณากรอกรหัสใบจองด้านบนเพื่อตรวจสอบรายละเอียดสำหรับเบิกของ'
+      }</p>`;
+    }
+
+    const itemsHtml = (order.items || [])
+      .map((i) => `<li><strong>${escapeHtml(getCartItemName(i))}</strong> × ${i.qty} <span style="color:var(--text-muted);">(${escapeHtml(i.summary)})</span></li>`)
+      .join('');
+
+    if (order.pickedUp) {
+      return `
+        <div style="padding:14px;border-radius:8px;background:var(--success-bg);border:1px solid #10b981;font-size:0.88rem;">
+          <strong style="color:#065f46;">✓ ${isEn ? 'Already Picked Up & Deducted' : 'ใบสั่งจองนี้เบิกของและตัดระบบแล้ว'}</strong>
+          <div style="margin-top:4px;"><strong>${escapeHtml(order.orderId)}</strong> • ${escapeHtml(order.studentName)} (<span class="mono">${escapeHtml(order.studentId)}</span>)</div>
+          <div>${isEn ? 'Deducted at' : 'วันเวลาที่ตัดระบบ'}: <span class="mono">${escapeHtml(order.pickedUpAt || '-')}</span></div>
+          <ul style="padding-left:18px;margin-top:6px;">${itemsHtml}</ul>
+        </div>
+      `;
+    }
+
+    return `
+      <div style="padding:14px;border-radius:8px;background:var(--bg-page);border:1.5px solid var(--primary);font-size:0.88rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div>
+            <strong class="mono" style="font-size:1.05rem;color:var(--primary);">${escapeHtml(order.orderId)}</strong>
+            <span> • ${escapeHtml(order.studentName)} (<span class="mono">${escapeHtml(order.studentId)}</span>)</span>
+          </div>
+          <span class="badge badge-accent">${isEn ? `Paid ${formatBaht(order.total)}` : `ชำระแล้ว ${formatBaht(order.total)}`}</span>
+        </div>
+        <ul style="padding-left:18px;margin-bottom:12px;">${itemsHtml}</ul>
+        <button type="button" class="btn btn-primary" data-admin-deduct="${escapeHtml(order.orderId)}">
+          ${isEn ? 'Confirm Pickup & Deduct Order' : 'ยืนยันเบิกของ / ตัดระบบรับสินค้าแล้ว'}
+        </button>
+      </div>
+    `;
+  }
+
+  function deductOrderPickup(orderId) {
+    const order = state.orders.find((o) => o.orderId === orderId);
+    if (!order || order.pickedUp) return;
+
+    const now = new Date();
+    const ts = `${now.toLocaleDateString('th-TH')} ${now.toTimeString().slice(0, 5)}`;
+    order.pickedUp = true;
+    order.pickedUpAt = ts;
+    order.pickedUpBy = ADMIN_CONFIG.roleTitleTh;
+    order.statusStep = 4;
+
+    saveStorage(STORAGE_KEYS.ORDERS, state.orders);
+    state.adminSelectedOrderId = order.orderId;
+    if (state.lastTrackedOrder && state.lastTrackedOrder.orderId === order.orderId) {
+      renderTrackingResult(order);
+    }
+    renderAdminDashboard();
+    showToast(
+      state.lang === 'en'
+        ? `Order ${order.orderId} marked as picked up & deducted.`
+        : `ตัดระบบการเบิกของสำหรับ ${order.orderId} เรียบร้อยแล้ว`
+    );
+  }
+
+  function bindAdminDashboardEvents() {
+    const dash = document.getElementById('adminDashboardView');
+    if (!dash) return;
+
+    document.getElementById('adminLogoutBtn')?.addEventListener('click', () => {
+      state.adminAuthenticated = false;
+      state.adminSelectedOrderId = null;
+      document.getElementById('adminDashboardView').classList.add('hidden');
+      document.getElementById('adminLoginView').classList.remove('hidden');
+      document.getElementById('adminPasswordInput').value = '';
+    });
+
+    document.getElementById('adminExportSummaryBtn')?.addEventListener('click', () => {
+      const rows = buildPurchaseSummary().map((r) => [
+        r.nameTh,
+        r.size,
+        r.totalQty,
+        r.pickedUpQty,
+        r.totalQty - r.pickedUpQty,
+        r.totalAmount
+      ]);
+      downloadCsv(
+        'ruts-eng-purchase-summary.csv',
+        ['รายการสินค้า', 'ไซส์', 'จำนวนสั่งจองรวม', 'เบิกแล้ว', 'คงเหลือรอเบิก', 'มูลค่ารวม(บาท)'],
+        rows
+      );
+      showToast(state.lang === 'en' ? 'Downloaded purchase summary CSV' : 'ดาวน์โหลดไฟล์สรุปยอดสั่งของ (CSV) แล้ว');
+    });
+
+    document.getElementById('adminExportOrdersBtn')?.addEventListener('click', () => {
+      const rows = state.orders.map((o) => [
+        o.orderId,
+        o.createdAt,
+        o.studentName,
+        o.studentId,
+        o.year,
+        getMajorLabel(o.major),
+        o.phone,
+        (o.items || []).map((i) => `${i.name} (${i.size || '-'}) x${i.qty}`).join('; '),
+        o.total,
+        o.transferRef || '',
+        o.pickedUp ? 'เบิกของ/ตัดระบบแล้ว' : 'ยังไม่เบิก',
+        o.pickedUpAt || ''
+      ]);
+      downloadCsv(
+        'ruts-eng-all-orders.csv',
+        ['รหัสใบจอง', 'วันที่จอง', 'ชื่อ-นามสกุล', 'รหัสนักศึกษา', 'ชั้นปี', 'หลักสูตร', 'เบอร์โทร', 'รายการสินค้า', 'ยอดรวม(บาท)', 'อ้างอิงสลิป', 'สถานะเบิกของ', 'เวลาที่ตัดระบบ'],
+        rows
+      );
+      showToast(state.lang === 'en' ? 'Downloaded all orders CSV' : 'ดาวน์โหลดไฟล์ใบสั่งจองทั้งหมด (CSV) แล้ว');
+    });
+
+    document.getElementById('adminPrintBtn')?.addEventListener('click', () => window.print());
+
+    document.getElementById('adminPickupForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = document.getElementById('adminPickupQuery').value.trim().toUpperCase();
+      if (!q) return;
+      const found = state.orders.find(
+        (o) => o.orderId.toUpperCase() === q || o.studentId.toUpperCase() === q
+      );
+      if (!found) {
+        state.adminSelectedOrderId = null;
+        document.getElementById('adminPickupResult').innerHTML = `<p style="color:var(--danger);font-size:0.86rem;">${
+          state.lang === 'en' ? `No order found for "${escapeHtml(q)}"` : `ไม่พบใบสั่งจองสำหรับรหัส "${escapeHtml(q)}"`
+        }</p>`;
+        return;
+      }
+      state.adminSelectedOrderId = found.orderId;
+      document.getElementById('adminPickupResult').innerHTML = renderAdminPickupDetail(found, state.lang === 'en');
+    });
+
+    dash.querySelectorAll('[data-admin-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.adminFilter = btn.getAttribute('data-admin-filter');
+        renderAdminDashboard();
+      });
+    });
   }
 
   // ---------- FAQ Rendering ----------
@@ -1261,6 +1779,7 @@
   function closeAllOverlays() {
     document.getElementById('uiBackdrop').classList.remove('open');
     document.getElementById('productModal').classList.remove('open');
+    document.getElementById('adminModal').classList.remove('open');
     document.getElementById('cartDrawer').classList.remove('open');
   }
 
@@ -1308,6 +1827,32 @@
     document.getElementById('editCartFromSummaryBtn').addEventListener('click', () => openOverlay('cartDrawer'));
     document.getElementById('closeCartBtn').addEventListener('click', closeAllOverlays);
     document.getElementById('closeModalBtn').addEventListener('click', closeAllOverlays);
+    document.getElementById('closeAdminModalBtn').addEventListener('click', closeAllOverlays);
+    document.getElementById('openAdminBtn').addEventListener('click', openAdminModal);
+    document.getElementById('mobileOpenAdminBtn').addEventListener('click', () => {
+      mobileNav.classList.remove('open');
+      openAdminModal();
+    });
+    document.getElementById('footerAdminBtn').addEventListener('click', openAdminModal);
+    document.getElementById('adminLoginForm').addEventListener('submit', handleAdminLogin);
+    document.getElementById('adminDashboardView').addEventListener('click', (e) => {
+      const deductBtn = e.target.closest('[data-admin-deduct]');
+      if (deductBtn) {
+        deductOrderPickup(deductBtn.getAttribute('data-admin-deduct'));
+        return;
+      }
+      const readyBtn = e.target.closest('[data-admin-ready]');
+      if (readyBtn) {
+        const oid = readyBtn.getAttribute('data-admin-ready');
+        const order = state.orders.find((o) => o.orderId === oid);
+        if (order && !order.pickedUp) {
+          order.statusStep = 4;
+          saveStorage(STORAGE_KEYS.ORDERS, state.orders);
+          renderAdminDashboard();
+          showToast(state.lang === 'en' ? `Order ${oid} marked Ready for Pickup` : `อัปเดต ${oid} เป็นพร้อมรับสินค้าแล้ว`);
+        }
+      }
+    });
     document.getElementById('uiBackdrop').addEventListener('click', closeAllOverlays);
 
     document.addEventListener('keydown', (e) => {

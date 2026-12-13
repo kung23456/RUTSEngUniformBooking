@@ -336,12 +336,13 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 16px;
+  padding: 9px 14px;
   border-radius: var(--radius-sm);
   background: var(--secondary);
   color: #ffffff;
   font-size: 0.9rem;
   font-weight: 500;
+  white-space: nowrap;
   transition: all var(--transition);
 }
 
@@ -2335,6 +2336,10 @@ a {
 }
 
 @media (max-width: 480px) {
+  .cart-trigger [data-i18n="cartBtn"] {
+    display: none;
+  }
+
   .chatbot-widget {
     bottom: 14px;
     right: 14px;
@@ -2346,24 +2351,137 @@ a {
   }
 }
 
-/* Print Style for Booking Receipt */
+/* Footer 4-Column & Website QR Card */
+.footer-grid-4 {
+  grid-template-columns: 1.3fr 0.8fr 1.2fr 0.9fr;
+}
+
+.footer-qr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.footer-qr-box {
+  width: 128px;
+  height: 128px;
+  background: #ffffff;
+  padding: 8px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+.footer-qr-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 1024px) {
+  .footer-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .footer-grid-4 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Admin Portal Modal & Dashboard */
+.modal-lg {
+  max-width: 980px;
+}
+
+.admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.admin-kpi-card {
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-page);
+}
+
+.admin-kpi-val {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.admin-kpi-lbl {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.admin-section {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  margin-bottom: 18px;
+  background: var(--bg-card);
+}
+
+.admin-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+  .admin-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+[data-theme="dark"] .admin-kpi-card {
+  background: #0b1120;
+}
+
+/* Print Style for Booking Receipt & Admin Summary */
 @media print {
   body * {
     visibility: hidden;
   }
 
-  #receiptSection,
-  #receiptSection * {
+  #receiptSection:not(.hidden),
+  #receiptSection:not(.hidden) *,
+  #adminModal.open #adminDashboardView,
+  #adminModal.open #adminDashboardView * {
     visibility: visible;
   }
 
-  #receiptSection {
+  #receiptSection:not(.hidden) {
     position: absolute;
     left: 0;
     top: 0;
     width: 100%;
     border: 1px solid #000 !important;
     box-shadow: none !important;
+  }
+
+  #adminModal.open {
+    position: static !important;
+    transform: none !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    width: 100% !important;
+    box-shadow: none !important;
+    overflow: visible !important;
   }
 
   .no-print {

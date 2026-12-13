@@ -1,7 +1,17 @@
 /**
  * Catalog Configuration & Data (Bilingual TH / EN)
- * ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์
+ * ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย
  */
+
+const WEBSITE_URL = 'https://kung23456.github.io/RUTSEngUniformBooking/';
+
+const ADMIN_CONFIG = {
+  roleTitleTh: 'หัวหน้าสำนักงานคณบดีคณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย',
+  roleTitleEn: 'Head of the Office of the Dean, Faculty of Engineering, RUTS',
+  officeLocationTh: 'สำนักงานคณบดีคณะวิศวกรรมศาสตร์ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย',
+  officeLocationEn: 'Office of the Dean, Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering, RUTS',
+  passwordSha256: 'cc27149d8699e746db0fc513b715d9df73e717fb35306b43c0eb2baea85547ef'
+};
 
 const ENGINEERING_MAJORS = [
   {
@@ -270,8 +280,8 @@ const FAQ_DATA = [
   {
     qTh: 'หลังยืนยันการโอนเงินและได้รับใบสั่งจองแล้ว จะรับสินค้าได้อย่างไร?',
     qEn: 'How do I receive my items after payment confirmation and order slip issuance?',
-    aTh: 'นำรหัสใบสั่งจอง (เช่น ENG-2569-XXXX) หรือใบสั่งจองจากระบบ พร้อมบัตรนักศึกษา/บัตรประชาชน มารับสินค้าที่คณะวิศวกรรมศาสตร์ตามกำหนดการ หรือตรวจสอบสถานะการจัดเตรียมได้ในเมนู "ติดตามสถานะ"',
-    aEn: 'Present your Booking ID (e.g., ENG-2569-XXXX) or printed order slip along with your student/national ID at the Faculty of Engineering during the pickup schedule, or check preparation status under "Track Order".'
+    aTh: 'แจ้งนำรหัสสั่งจอง (เช่น ENG-2569-XXXX) หรือแคปรูปใบสั่งจองจากระบบ มารับสินค้าที่ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ ตามกำหนดการ หรือตรวจสอบสถานะการจัดเตรียมได้ในเมนู "ติดตามสถานะ"',
+    aEn: 'Present your Booking ID (e.g., ENG-2569-XXXX) or a screenshot of your order slip from the system to pick up your items at Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering on schedule, or check preparation status in the "Track Order" menu.'
   }
 ];
 
@@ -290,6 +300,9 @@ const INITIAL_SAMPLE_ORDERS = [
     transferRef: 'KTB4591',
     slipFileName: 'slip_6901045123.jpg',
     statusStep: 4,
+    pickedUp: false,
+    pickedUpAt: null,
+    pickedUpBy: null,
     createdAt: '2026-12-08 10:15',
     total: 1140,
     items: [
@@ -297,6 +310,7 @@ const INITIAL_SAMPLE_ORDERS = [
         productId: 'eng-shop-shirt',
         name: 'เสื้อช็อปคณะวิศวกรรมศาสตร์',
         nameEn: 'Faculty of Engineering Workshop Shirt',
+        size: 'L',
         summary: 'วิศวกรรมคอมพิวเตอร์ | ไซส์ L (อก 40" ยาว 27")',
         qty: 1,
         unitPrice: 380
@@ -305,6 +319,7 @@ const INITIAL_SAMPLE_ORDERS = [
         productId: 'eng-faculty-activity-shirt',
         name: 'เสื้อกิจกรรมคณะวิศวกรรมศาสตร์',
         nameEn: 'Faculty of Engineering Activity Polo Shirt',
+        size: 'L',
         summary: 'ไซส์ L (อก 40" ยาว 29")',
         qty: 1,
         unitPrice: 250
@@ -313,6 +328,7 @@ const INITIAL_SAMPLE_ORDERS = [
         productId: 'uni-activity-shirt',
         name: 'เสื้อกิจกรรมมหาวิทยาลัย',
         nameEn: 'University Activity Polo Shirt',
+        size: 'L',
         summary: 'ไซส์ L (อก 40" ยาว 29")',
         qty: 1,
         unitPrice: 250
@@ -341,6 +357,9 @@ const INITIAL_SAMPLE_ORDERS = [
     transferRef: 'KTB8820',
     slipFileName: 'slip_6901088999.png',
     statusStep: 3,
+    pickedUp: false,
+    pickedUpAt: null,
+    pickedUpBy: null,
     createdAt: '2026-12-10 14:40',
     total: 780,
     items: [
@@ -348,6 +367,7 @@ const INITIAL_SAMPLE_ORDERS = [
         productId: 'eng-shop-shirt',
         name: 'เสื้อช็อปคณะวิศวกรรมศาสตร์',
         nameEn: 'Faculty of Engineering Workshop Shirt',
+        size: '2XL',
         summary: 'วิศวกรรมโยธา (วิชาเอกวิศวกรรมโยธา) | ไซส์ 2XL (อก 44" ยาว 29")',
         qty: 1,
         unitPrice: 400
@@ -356,6 +376,7 @@ const INITIAL_SAMPLE_ORDERS = [
         productId: 'eng-faculty-activity-shirt',
         name: 'เสื้อกิจกรรมคณะวิศวกรรมศาสตร์',
         nameEn: 'Faculty of Engineering Activity Polo Shirt',
+        size: 'SS',
         summary: 'ไซส์ SS (อก 34" ยาว 26")',
         qty: 1,
         unitPrice: 250

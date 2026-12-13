@@ -60,6 +60,7 @@
         <a href="#checkout" class="nav-link" data-i18n="navCheckout">สั่งจอง &amp; ชำระเงิน</a>
         <a href="#track" class="nav-link" data-i18n="navTrack">ติดตามสถานะ</a>
         <a href="#faq" class="nav-link" data-i18n="navFaq">คำถามที่พบบ่อย</a>
+        <button type="button" id="openAdminBtn" class="nav-link" data-i18n="navAdmin">ผู้ดูแลระบบ</button>
       </nav>
 
       <div class="nav-actions">
@@ -118,6 +119,7 @@
       <a href="#checkout" class="nav-link" data-i18n="navCheckout">สั่งจอง &amp; ชำระเงิน</a>
       <a href="#track" class="nav-link" data-i18n="navTrack">ติดตามสถานะ</a>
       <a href="#faq" class="nav-link" data-i18n="navFaq">คำถามที่พบบ่อย</a>
+      <button type="button" id="mobileOpenAdminBtn" class="nav-link" style="text-align:left;" data-i18n="navAdmin">ผู้ดูแลระบบ</button>
     </div>
   </header>
 
@@ -155,10 +157,6 @@
         </div>
 
         <div class="hero-right-col">
-          <div class="hero-illustration-wrap">
-            <img src="assets/hero-engineering.svg" alt="ภาพประกอบชุดเสื้อช็อป เสื้อกิจกรรม และอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์" />
-          </div>
-
           <aside class="hero-card" aria-label="กำหนดการสั่งจองและรับสินค้า">
             <div class="hero-card-header">
               <span class="hero-card-title" data-i18n="heroCardTitle">กำหนดการสั่งจองและชำระเงิน</span>
@@ -541,10 +539,12 @@
   <!-- Footer -->
   <footer class="footer no-print">
     <div class="container">
-      <div class="footer-grid">
+      <div class="footer-grid footer-grid-4">
         <div>
-          <h4 data-i18n="footerTitle">ENG-GEAR • คณะวิศวกรรมศาสตร์</h4>
-          <p data-i18n="footerDesc">ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์ สำหรับนักศึกษาใหม่และนักศึกษาปัจจุบัน ระบบสั่งจองจะเสร็จสิ้นเมื่อท่านชำระเงินและแนบสลิปถูกต้องแล้วเท่านั้น</p>
+          <h4 data-i18n="footerTitle">ENG-GEAR • คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย</h4>
+          <p data-i18n="footerDesc">ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์ มหาวิทยาลัยเทคโนโลยีราชมงคลศรีวิชัย ผู้ดูแลระบบ: หัวหน้าสำนักงานคณบดีคณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย</p>
+          <p style="margin-top:8px;"><strong style="color:#fde68a;" data-i18n="footerAdminText">ผู้ดูแลระบบ: หัวหน้าสำนักงานคณบดีคณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย</strong></p>
+          <button type="button" id="footerAdminBtn" class="btn btn-outline btn-sm" style="margin-top:10px;border-color:rgba(255,255,255,0.28);color:#f8fafc;background:rgba(255,255,255,0.06);" data-i18n="navAdmin">ผู้ดูแลระบบ</button>
         </div>
         <div>
           <h4 data-i18n="footerMenu">เมนูลัด</h4>
@@ -556,15 +556,23 @@
           </ul>
         </div>
         <div>
-          <h4 data-i18n="footerContact">บัญชีรับโอน &amp; ติดต่อคณะ</h4>
-          <p><strong id="footerBankLabel">ธนาคารกรุงไทย:</strong> <span class="mono">663-4-67509-0</span></p>
+          <h4 data-i18n="footerContact">ช่องทางการติดต่อ &amp; บัญชีรับโอน</h4>
+          <p data-i18n="footerLoc">สำนักงานคณบดีคณะวิศวกรรมศาสตร์ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย</p>
+          <p style="margin-top:10px;"><strong id="footerBankLabel">ธนาคารกรุงไทย:</strong> <span class="mono">663-4-67509-0</span></p>
           <p><strong data-i18n="lblAccHolder">ชื่อบัญชี:</strong> นายเสรี ทองชุม และ น.ส.สิริภรณ์ ภัทรางกูน และ น.ส.ปานรดา จ่ายวานิชย์</p>
-          <p data-i18n="footerLoc">สถานที่ติดต่อ: คณะวิศวกรรมศาสตร์ (วันจันทร์–ศุกร์ 09.00–16.30 น.)</p>
+        </div>
+        <div class="footer-qr-card">
+          <h4 data-i18n="qrCardTitle">QR Code สำหรับเข้าเว็บไซต์นี้</h4>
+          <div class="footer-qr-box">
+            <img src="assets/website-qr.svg" alt="QR Code สำหรับเว็บไซต์ระบบสั่งจองเสื้อและอุปกรณ์ฯ คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย" />
+          </div>
+          <p style="font-size:0.78rem;margin:6px 0 8px;" data-i18n="qrCardSub">สแกนเพื่อเปิดหน้าสั่งจองหรือดาวน์โหลดเก็บไว้ประชาสัมพันธ์</p>
+          <a href="assets/website-qr.png" download="RUTSEngUniformBooking-QR.png" class="btn btn-accent btn-sm" data-i18n="qrDownloadBtn">ดาวน์โหลด QR (.png)</a>
         </div>
       </div>
       <div class="footer-bottom">
-        <span data-i18n="footerCopy">&copy; 2569 ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์</span>
-        <span data-i18n="footerNote">หมายเหตุ: โปรดตรวจสอบขนาดและยอดโอนให้ถูกต้องก่อนกดยืนยันสั่งจอง</span>
+        <span data-i18n="footerCopy">&copy; 2569 สำนักงานคณบดีคณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย</span>
+        <span data-i18n="footerNote">หมายเหตุ: ระบบสั่งจองจะเสร็จสิ้นเมื่อท่านชำระเงินและแนบสลิปถูกต้องแล้วเท่านั้น</span>
       </div>
     </div>
   </footer>
@@ -588,6 +596,44 @@
     </div>
     <div id="modalProductBody" class="modal-body">
       <!-- Populated dynamically by js/app.js -->
+    </div>
+  </div>
+
+  <!-- Admin Portal Modal -->
+  <div id="adminModal" class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="adminModalHeading">
+    <div class="modal-header no-print">
+      <div>
+        <span class="badge badge-primary" style="margin-bottom:4px;" data-i18n="adminRoleTitle">ผู้ดูแลระบบ: หัวหน้าสำนักงานคณบดีคณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย</span>
+        <h3 id="adminModalHeading" style="font-size:1.1rem;color:var(--secondary);" data-i18n="adminModalTitle">ระบบผู้ดูแลระบบ (Admin)</h3>
+      </div>
+      <button type="button" id="closeAdminModalBtn" class="modal-close" aria-label="ปิดหน้าผู้ดูแลระบบ">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <!-- Login Form -->
+      <div id="adminLoginView">
+        <p style="font-size:0.9rem;color:var(--text-muted);margin-bottom:16px;" data-i18n="adminLoginPrompt">
+          กรุณากรอกรหัสผ่านผู้ดูแลระบบเพื่อดูสรุปยอดสั่งจอง ดาวน์โหลดรายงานสั่งของ และตัดระบบการเบิกสินค้า
+        </p>
+        <form id="adminLoginForm" class="form-grid" style="max-width:440px;">
+          <div class="form-group form-group-full">
+            <label for="adminPasswordInput" class="form-label" data-i18n="adminPassLabel">รหัสผ่านผู้ดูแลระบบ</label>
+            <input type="password" id="adminPasswordInput" class="form-control mono" placeholder="กรอกรหัสผ่านผู้ดูแลระบบ..." data-i18n-placeholder="adminPassPlaceholder" required />
+          </div>
+          <div class="form-group form-group-full">
+            <button type="submit" class="btn btn-primary" data-i18n="adminLoginBtn">เข้าสู่ระบบผู้ดูแล</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Dashboard View -->
+      <div id="adminDashboardView" class="hidden">
+        <!-- Populated dynamically by js/app.js -->
+      </div>
     </div>
   </div>
 

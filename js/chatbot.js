@@ -1,0 +1,540 @@
+/**
+ * Offline Website-Scoped Q&A Chatbot
+ * ระบบถาม-ตอบออฟไลน์ (เฉพาะข้อมูลภายในเว็บไซต์สั่งจองเสื้อและอุปกรณ์ฯ คณะวิศวกรรมศาสตร์เท่านั้น)
+ */
+
+(() => {
+  'use strict';
+
+  const CHAT_COPY = {
+    th: {
+      launcherLabel: 'ถาม–ตอบ',
+      headerTitle: 'ผู้ช่วยตอบคำถาม ENG-GEAR',
+      headerSub: 'Offline • ข้อมูลภายในเว็บไซต์นี้เท่านั้น',
+      welcome:
+        'สวัสดีครับ! ผมเป็นผู้ช่วยถาม–ตอบแบบออฟไลน์สำหรับระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์ ถามเรื่องราคา ไซส์เสื้อ ชุดอุปกรณ์ หลักสูตรสาขาวิชา บัญชีโอนเงิน การแนบสลิป หรือพิมพ์รหัสใบจองเพื่อเช็กสถานะได้เลยครับ',
+      placeholder: 'พิมพ์คำถามเกี่ยวกับการสั่งจองในเว็บนี้...',
+      sendBtn: 'ส่ง',
+      clearTitle: 'ล้างประวัติแชท',
+      closeTitle: 'ปิดหน้าต่างแชท',
+      quickLabel: 'คำถามยอดนิยม:',
+      quickChips: [
+        'ราคาสินค้าทั้งหมด',
+        'ไซส์เสื้อช็อป & เสื้อกิจกรรม',
+        'ชุดอุปกรณ์ชาย/หญิง มีอะไรบ้าง',
+        'บัญชีโอนเงิน & แนบสลิป',
+        'หลักสูตรสาขาวิชาที่เปิดรับ',
+        'ไม่มีจุดลองไซส์ใช่ไหม',
+        'วิธีรับสินค้า & ค่าส่ง'
+      ],
+      outOfScope:
+        'ขออภัยครับ ผมสามารถตอบได้เฉพาะข้อมูลที่อยู่ภายในเว็บไซต์ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์ เท่านั้น (เช่น ราคาสินค้า, ไซส์จริง, ชุดอุปกรณ์ชาย/หญิง, 14 หลักสูตรสาขาวิชา, บัญชีธนาคารกรุงไทย, การตรวจสอบสลิป และสถานะใบสั่งจอง) ลองเลือกหัวข้อด้านล่างได้เลยครับ:'
+    },
+    en: {
+      launcherLabel: 'Q&A Bot',
+      headerTitle: 'ENG-GEAR Assistant',
+      headerSub: 'Offline • Website Info Only',
+      welcome:
+        'Hello! I am the offline Q&A assistant for the Faculty of Engineering Student Apparel & Gear Pre-order website. Ask me about item prices, real shirt sizes, Male/Female kits, the 14 engineering curricula, Krungthai Bank transfer details, slip verification, or enter a Booking ID to check status.',
+      placeholder: 'Ask a question about this website...',
+      sendBtn: 'Send',
+      clearTitle: 'Clear chat history',
+      closeTitle: 'Close chat',
+      quickLabel: 'Quick topics:',
+      quickChips: [
+        'All item prices',
+        'Workshop & activity shirt sizes',
+        'Male & Female kit contents',
+        'Bank account & slip rules',
+        '14 Engineering curricula',
+        'Is there a fitting booth?',
+        'Pickup & EMS shipping'
+      ],
+      outOfScope:
+        'Sorry, I can only answer questions strictly about the information on this Faculty of Engineering Pre-order website (item prices, shirt sizes, M/F uniform kits, 14 curricula, Krungthai Bank transfer details, slip checks, and order tracking). Please try one of the topics below:'
+    }
+  };
+
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatLines(lines) {
+    return lines.map((l) => escapeHtml(l)).join('<br/>');
+  }
+
+  function getContext() {
+    if (typeof window.EngGearContext === 'function') {
+      return window.EngGearContext();
+    }
+    return { lang: document.documentElement.lang === 'en' ? 'en' : 'th', orders: [] };
+  }
+
+  // ---------- Dynamic Website-Only Knowledge Builders ----------
+  function buildAllPricesReply(isEn) {
+    const lines = PRODUCT_CATALOG.map((p, idx) => {
+      const name = isEn ? p.nameEn : p.nameTh;
+      if (p.id === 'eng-shop-shirt') {
+        return isEn
+          ? `${idx + 1}. ${name}: Sizes S–XL = 380 THB | Sizes 2XL–4XL = 400 THB`
+          : `${idx + 1}. ${name}: ไซส์ S–XL ตัวละ 380 บาท | ไซส์ 2XL ขึ้นไป ตัวละ 400 บาท`;
+      }
+      return isEn
+        ? `${idx + 1}. ${name}: ${p.price} THB`
+        : `${idx + 1}. ${name}: ${p.price} บาท`;
+    });
+
+    return [
+      isEn ? 'Available items on this website (5 items total):' : 'รายการสินค้าที่เปิดให้สั่งจองในเว็บไซต์มีทั้งหมด 5 รายการ ดังนี้ครับ:',
+      ...lines
+    ];
+  }
+
+  function buildWorkshopReply(isEn) {
+    const specs = Object.entries(SIZE_SPECS.workshop)
+      .map(([sz, d]) => `${sz} (${isEn ? 'Chest' : 'อก'} ${d.chest}, ${isEn ? 'Len' : 'ยาว'} ${d.length})`)
+      .join(' • ');
+    return isEn
+      ? [
+          'Faculty of Engineering Workshop Shirt (Navy Blue):',
+          '• Sizes S, M, L, XL: 380 THB',
+          '• Sizes 2XL, 3XL, 4XL: 400 THB',
+          `• Official Measurements: ${specs}`
+        ]
+      : [
+          'เสื้อช็อปคณะวิศวกรรมศาสตร์ (สีกรมท่า):',
+          '• ไซส์ S, M, L, XL ราคาตัวละ 380 บาท',
+          '• ไซส์ 2XL, 3XL, 4XL ราคาตัวละ 400 บาท',
+          `• ขนาดจริง: ${specs}`
+        ];
+  }
+
+  function buildActivityShirtsReply(isEn) {
+    const specs = Object.entries(SIZE_SPECS.activity)
+      .map(([sz, d]) => `${sz} (${isEn ? 'Chest' : 'อก'} ${d.chest}, ${isEn ? 'Len' : 'ยาว'} ${d.length})`)
+      .join(' • ');
+    return isEn
+      ? [
+          'Activity Polo Shirts (250 THB across all sizes):',
+          '• Faculty of Engineering Activity Shirt (Maroon/Gold): 250 THB',
+          '• University Activity Shirt (Yellow/Navy): 250 THB',
+          `• Official Sizes (SS–3XL): ${specs}`
+        ]
+      : [
+          'เสื้อโปโลกิจกรรม (ราคาตัวละ 250 บาทเท่ากันทุกไซส์):',
+          '• เสื้อกิจกรรมคณะวิศวกรรมศาสตร์ (สีเลือดหมูขลิบเหลืองทอง): 250 บาท',
+          '• เสื้อกิจกรรมมหาวิทยาลัย (สีเหลือง–กรมท่า): 250 บาท',
+          `• ขนาดจริง (SS–3XL): ${specs}`
+        ];
+  }
+
+  function buildSizeReply(isEn) {
+    const wSpecs = Object.entries(SIZE_SPECS.workshop)
+      .map(([sz, d]) => `${sz}: ${d.chest}/${d.length}`)
+      .join(', ');
+    const aSpecs = Object.entries(SIZE_SPECS.activity)
+      .map(([sz, d]) => `${sz}: ${d.chest}/${d.length}`)
+      .join(', ');
+
+    return isEn
+      ? [
+          'Official Shirt Measurements (Chest / Length in inches):',
+          `• Workshop Shirt (S–4XL): ${wSpecs}`,
+          `• Faculty & University Activity Shirts (SS–3XL): ${aSpecs}`,
+          'Note: No on-site fitting booth is available. You can view exact measurements when picking a size in the product dialog.'
+        ]
+      : [
+          'ขนาดไซส์เสื้อจริงบนเว็บไซต์ (รอบอก / ความยาว หน่วยนิ้ว):',
+          `• เสื้อช็อป (S–4XL): ${wSpecs}`,
+          `• เสื้อกิจกรรมคณะ & มหาวิทยาลัย (SS–3XL): ${aSpecs}`,
+          'หมายเหตุ: ไม่มีจุดบริการลองไซส์เสื้อหน้างาน สามารถดูขนาดจริงของแต่ละไซส์ได้ตอนกดเลือกสินค้าครับ'
+        ];
+  }
+
+  function buildKitsReply(isEn) {
+    return isEn
+      ? [
+          'Student Uniform Accessory Sets:',
+          '• Male Student Set (260 THB): Belt buckle, necktie, and tie clip (3 pieces).',
+          '• Female Student Set (130 THB): Belt buckle, chest crest pin, uniform buttons, and collar pins (4 pieces).'
+        ]
+      : [
+          'ชุดอุปกรณ์นักศึกษา ชาย / หญิง:',
+          '• ชุดอุปกรณ์นักศึกษาชาย (ชุดละ 260 บาท): ประกอบด้วย หัวเข็มขัด, เนคไทน์ และเข็มหนีบไทน์',
+          '• ชุดอุปกรณ์นักศึกษาหญิง (ชุดละ 130 บาท): ประกอบด้วย หัวเข็มขัด, เข็มติดหน้าอก, กระดุม และตุ้งติ้ง'
+        ];
+  }
+
+  function buildPaymentReply(isEn) {
+    return isEn
+      ? [
+          'Bank Account & Payment Policy:',
+          `• Bank: ${BANK_ACCOUNT_INFO.bankNameEn}`,
+          `• Account No.: ${BANK_ACCOUNT_INFO.accountNumber}`,
+          `• Account Name: ${BANK_ACCOUNT_INFO.accountNameEn}`,
+          '• Policy: Your pre-order is complete ONLY after transferring the exact total, attaching a valid slip image (JPG/PNG/WEBP, max 5 MB), passing the preliminary slip check, and confirming payment.'
+        ]
+      : [
+          'ข้อมูลบัญชีรับโอนเงินและเงื่อนไขการสั่งจอง:',
+          `• ธนาคาร: ${BANK_ACCOUNT_INFO.bankNameTh}`,
+          `• เลขที่บัญชี: ${BANK_ACCOUNT_INFO.accountNumber}`,
+          `• ชื่อบัญชี: ${BANK_ACCOUNT_INFO.accountNameTh}`,
+          '• เงื่อนไขสำคัญ: ระบบสั่งจองจะเสร็จสิ้นเมื่อท่านชำระเงินและแนบสลิปถูกต้อง (JPG/PNG/WEBP ไม่เกิน 5 MB) พร้อมกดตรวจสอบสลิปเบื้องต้นผ่านแล้วเท่านั้น ไม่รับชำระหน้างานครับ'
+        ];
+  }
+
+  function buildMajorsReply(isEn) {
+    const list = ENGINEERING_MAJORS.map((m, idx) => `${idx + 1}. ${isEn ? m.en : m.th}`);
+    return [
+      isEn
+        ? `Available Engineering Curricula (${ENGINEERING_MAJORS.length} programs):`
+        : `หลักสูตรสาขาวิชาในระบบทั้งหมด ${ENGINEERING_MAJORS.length} หลักสูตร:`,
+      ...list
+    ];
+  }
+
+  function buildNoFittingReply(isEn) {
+    return isEn
+      ? [
+          'There is NO on-site size fitting booth service.',
+          'Please measure the chest width (inches) of a shirt you already wear comfortably and compare it with the exact chest/length specs shown when selecting each shirt size.'
+        ]
+      : [
+          'เว็บไซต์นี้ไม่มีจุดบริการลองไซส์เสื้อหน้างานครับ',
+          'แนะนำให้วัดขนาดรอบอกเสื้อตัวที่สวมใส่พอดีอยู่แล้ว (หน่วยนิ้ว) แล้วเทียบกับขนาดรอบอกและความยาวจริงที่แสดงขึ้นให้ตอนกดเลือกไซส์สินค้า (เสื้อช็อป 36"–48" / เสื้อกิจกรรม 34"–46")'
+        ];
+  }
+
+  function buildDeliveryReply(isEn) {
+    return isEn
+      ? [
+          'Delivery & Pickup Options:',
+          '1. Self-Pickup at Faculty of Engineering: Free (Round 1: 15–17 Jul 2026, Round 2: 18–19 Jul 2026, or Semester 1/2569 opening week). Bring your Booking ID and student/national ID.',
+          `2. EMS Postal Delivery: Flat fee +${SHIPPING_FEE} THB (enter your full shipping address in Step 1).`
+        ]
+      : [
+          'รูปแบบการรับสินค้าและค่าจัดส่ง:',
+          '1. รับด้วยตนเองที่คณะวิศวกรรมศาสตร์: ฟรีค่าธรรมเนียม (เลือกรอบ 15–17 ก.ค. 2569, 18–19 ก.ค. 2569 หรือสัปดาห์เปิดภาคเรียน) นำรหัสใบจองและบัตร นศ./บัตรประชาชนมารับ',
+          `2. จัดส่งทางพัสดุ EMS: ค่าจัดส่งเหมาจ่าย +${SHIPPING_FEE} บาท (กรอกที่อยู่จัดส่งในขั้นตอนที่ 1)`
+        ];
+  }
+
+  function buildWorkflowReply(isEn) {
+    return isEn
+      ? [
+          'How to Pre-order in 4 Steps:',
+          '1. Choose your shirt/kit sizes in the Catalog and add them to Cart.',
+          '2. Fill in student details & delivery method, then click to review the net order summary.',
+          '3. Transfer the exact net amount to Krungthai Bank (663-4-67509-0), upload your slip, fill in transfer time/ref, and click "Run Preliminary Slip Check".',
+          '4. Click "Confirm Payment & Issue Booking Slip" to get your Booking ID (ENG-2569-XXXX) and track status anytime.'
+        ]
+      : [
+          'ขั้นตอนการสั่งจอง 4 ขั้นตอน:',
+          '1. เลือกเสื้อหรือชุดอุปกรณ์ที่ต้องการจากรายการสินค้า (กดเลือกไซส์/สาขา) แล้วเพิ่มลงตะกร้า',
+          '2. กรอกข้อมูลนักศึกษาและเลือกรับที่คณะหรือส่ง EMS จากนั้นกด "สรุปยอดการสั่งจองก่อนยืนยัน"',
+          '3. โอนเงินเข้าบัญชีธนาคารกรุงไทย (663-4-67509-0) แนบไฟล์สลิป กรอกยอด/เวลา/รหัสอ้างอิง แล้วกด "ตรวจสอบสลิปเบื้องต้น"',
+          '4. กด "ยืนยันการโอนเงินและออกใบสั่งจอง" เพื่อรับรหัสใบจอง (ENG-2569-XXXX) และติดตามสถานะในเว็บได้ทันที'
+        ];
+  }
+
+  function buildOrderLookupReply(order, isEn) {
+    const stepNamesTh = [
+      '',
+      'บันทึกข้อมูลสั่งจองแล้ว',
+      'แนบสลิปและตรวจสอบเบื้องต้นแล้ว (รอเจ้าหน้าที่คณะยืนยันยอด)',
+      'กำลังจัดเตรียมสินค้า',
+      'พร้อมรับสินค้า / จัดส่งเรียบร้อย'
+    ];
+    const stepNamesEn = [
+      '',
+      'Order Submitted',
+      'Slip Pre-Checked (Pending staff verification)',
+      'Preparing Items',
+      'Ready for Pickup / Shipped'
+    ];
+    const statusText = (isEn ? stepNamesEn : stepNamesTh)[order.statusStep] || '-';
+    const itemsText = (order.items || [])
+      .map((i) => `• ${isEn ? i.nameEn || i.name : i.name} × ${i.qty}`)
+      .join('\n');
+
+    return [
+      isEn
+        ? `Order Status for ${order.orderId} (${order.studentName}):`
+        : `สถานะใบสั่งจอง ${order.orderId} (${order.studentName}):`,
+      `${isEn ? 'Current Status' : 'สถานะปัจจุบัน'}: ${statusText}`,
+      `${isEn ? 'Total Paid' : 'ยอดชำระ'}: ${Number(order.total || 0).toLocaleString('en-US')} ${isEn ? 'THB' : 'บาท'}`,
+      ...itemsText.split('\n')
+    ];
+  }
+
+  // ---------- Intent Matching Engine ----------
+  const INTENT_RULES = [
+    {
+      id: 'workshop',
+      keywords: ['เสื้อช็อป', 'เสื้อชอป', 'ช็อป', 'ชอป', 'workshop'],
+      handler: buildWorkshopReply
+    },
+    {
+      id: 'activity',
+      keywords: ['เสื้อกิจกรรม', 'กิจกรรมคณะ', 'กิจกรรมมหาวิทยาลัย', 'โปโล', 'สีเลือดหมู', 'สีเหลือง', 'activity', 'polo'],
+      handler: buildActivityShirtsReply
+    },
+    {
+      id: 'kits',
+      keywords: [
+        'อุปกรณ์', 'นักศึกษาชาย', 'นักศึกษาหญิง', 'เข็มขัด', 'หัวเข็มขัด',
+        'เนคไท', 'ไทน์', 'เข็มหนีบ', 'เข็มติดหน้าอก', 'กระดุม', 'ตุ้งติ้ง',
+        'male set', 'female set', 'necktie', 'buckle', 'tie clip', 'kit', 'accessories'
+      ],
+      handler: buildKitsReply
+    },
+    {
+      id: 'noFitting',
+      keywords: ['ลองไซส์', 'ลองไซต์', 'ลองเสื้อ', 'จุดลอง', 'fitting', 'try on'],
+      handler: buildNoFittingReply
+    },
+    {
+      id: 'sizes',
+      keywords: ['ไซส์', 'ไซต์', 'ขนาด', 'รอบอก', 'ความยาว', '2xl', '3xl', '4xl', 'size', 'chest', 'measurement'],
+      handler: buildSizeReply
+    },
+    {
+      id: 'payment',
+      keywords: [
+        'บัญชี', 'เลขที่บัญชี', 'กรุงไทย', 'โอน', 'ชำระ', 'จ่ายเงิน', 'สลิป', 'หน้างาน',
+        'เสรี', 'สิริภรณ์', 'ปานรดา', '663', 'bank', 'krungthai', 'account', 'transfer', 'slip', 'pay'
+      ],
+      handler: buildPaymentReply
+    },
+    {
+      id: 'majors',
+      keywords: [
+        'สาขา', 'หลักสูตร', 'ภาควิชา', 'โยธา', 'ระบบราง', 'สำรวจ', 'เครื่องกล',
+        'ไฟฟ้า', 'อิเล็กทรอนิกส์', 'โทรคมนาคม', 'อุตสาหการ', 'การผลิต', 'คอมพิวเตอร์',
+        'ปัญญาประดิษฐ์', 'นวัตกรรมดิจิทัล', 'major', 'curriculum', 'curricula', 'program', 'department'
+      ],
+      handler: buildMajorsReply
+    },
+    {
+      id: 'delivery',
+      keywords: ['รับสินค้า', 'รับของ', 'รับที่ไหน', 'จัดส่ง', 'พัสดุ', 'ems', 'ค่าส่ง', 'วันรับ', 'pickup', 'shipping', 'delivery'],
+      handler: buildDeliveryReply
+    },
+    {
+      id: 'workflow',
+      keywords: ['ขั้นตอน', 'วิธีจอง', 'สั่งยังไง', 'จองยังไง', 'วิธีสั่ง', 'ติดตาม', 'สถานะ', 'ใบจอง', 'how to', 'step', 'track', 'status'],
+      handler: buildWorkflowReply
+    },
+    {
+      id: 'prices',
+      keywords: ['ราคา', 'เท่าไร', 'เท่าไหร่', 'กี่บาท', 'สินค้า', 'ทั้งหมด', 'มีอะไรบ้าง', 'รายการ', 'price', 'cost', 'product', 'item', 'catalog'],
+      handler: buildAllPricesReply
+    },
+    {
+      id: 'greeting',
+      keywords: ['สวัสดี', 'หวัดดี', 'ดีครับ', 'ดีค่ะ', 'hello', 'hi ', 'hey', 'ช่วยอะไรได้', 'ทำอะไรได้'],
+      exactWords: ['hi', 'hello', 'hey', 'สวัสดี', 'สวัสดีครับ', 'สวัสดีค่ะ'],
+      handler: (isEn) => [CHAT_COPY[isEn ? 'en' : 'th'].welcome]
+    }
+  ];
+
+  function resolveBotAnswer(rawInput) {
+    const text = rawInput.trim();
+    const lower = text.toLowerCase();
+    const ctx = getContext();
+    const isEn = ctx.lang === 'en';
+
+    // 1. Check if the user typed a Booking ID (ENG-2569-XXXX) or Student ID (8-13 digits)
+    const idMatch = text.match(/ENG-2569-\d{4}|\b\d{8,13}\b/i);
+    if (idMatch && Array.isArray(ctx.orders)) {
+      const targetId = idMatch[0].toUpperCase();
+      const found = ctx.orders.find(
+        (o) => o.orderId.toUpperCase() === targetId || o.studentId.toUpperCase() === targetId
+      );
+      if (found) {
+        return { inScope: true, lines: buildOrderLookupReply(found, isEn) };
+      }
+      return {
+        inScope: true,
+        lines: [
+          isEn
+            ? `No booking record found in this browser for "${idMatch[0]}". Sample IDs you can test: ENG-2569-0101, ENG-2569-0102, or 6901045123.`
+            : `ไม่พบข้อมูลใบสั่งจองสำหรับรหัส "${idMatch[0]}" ในระบบครับ (สามารถทดลองค้นหารหัสตัวอย่าง ENG-2569-0101, ENG-2569-0102 หรือ 6901045123 ได้)`
+        ]
+      };
+    }
+
+    // 2. Score all website-only intent rules
+    let bestRule = null;
+    let bestScore = 0;
+
+    for (const rule of INTENT_RULES) {
+      let score = 0;
+      if (rule.exactWords && rule.exactWords.includes(lower)) {
+        score += 5;
+      }
+      for (const kw of rule.keywords) {
+        if (lower.includes(kw)) {
+          score += kw.length >= 5 ? 3 : 2;
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestRule = rule;
+      }
+    }
+
+    if (bestRule && bestScore > 0) {
+      return { inScope: true, lines: bestRule.handler(isEn) };
+    }
+
+    // 3. Strictly refuse out-of-scope questions
+    return {
+      inScope: false,
+      lines: [CHAT_COPY[isEn ? 'en' : 'th'].outOfScope]
+    };
+  }
+
+  // ---------- UI Controller ----------
+  const chatState = {
+    isOpen: false,
+    messages: []
+  };
+
+  function getCopy() {
+    const { lang } = getContext();
+    return CHAT_COPY[lang === 'en' ? 'en' : 'th'];
+  }
+
+  function appendMessage(sender, lines, showChips = false) {
+    chatState.messages.push({ sender, lines, showChips });
+    renderMessages();
+  }
+
+  function renderMessages() {
+    const body = document.getElementById('chatbotMessages');
+    if (!body) return;
+    const copy = getCopy();
+
+    body.innerHTML = chatState.messages
+      .map((msg) => {
+        const cls = msg.sender === 'user' ? 'chatbot-msg user' : 'chatbot-msg bot';
+        const chipsHtml =
+          msg.showChips && msg.sender === 'bot'
+            ? `<div class="chatbot-chips">${copy.quickChips
+                .map((c) => `<button type="button" class="chatbot-chip" data-chat-chip="${escapeHtml(c)}">${escapeHtml(c)}</button>`)
+                .join('')}</div>`
+            : '';
+        return `
+          <div class="${cls}">
+            <div class="chatbot-bubble">${formatLines(msg.lines)}</div>
+            ${chipsHtml}
+          </div>
+        `;
+      })
+      .join('');
+
+    body.scrollTop = body.scrollHeight;
+  }
+
+  function syncChatbotLanguage() {
+    const copy = getCopy();
+    const launcherLbl = document.getElementById('chatbotLauncherLabel');
+    const titleEl = document.getElementById('chatbotTitle');
+    const subEl = document.getElementById('chatbotSubtitle');
+    const inputEl = document.getElementById('chatbotInput');
+    const sendBtn = document.getElementById('chatbotSendBtn');
+    const clearBtn = document.getElementById('chatbotClearBtn');
+    const closeBtn = document.getElementById('chatbotCloseBtn');
+    const quickBar = document.getElementById('chatbotQuickBar');
+
+    if (launcherLbl) launcherLbl.textContent = copy.launcherLabel;
+    if (titleEl) titleEl.textContent = copy.headerTitle;
+    if (subEl) subEl.textContent = copy.headerSub;
+    if (inputEl) inputEl.setAttribute('placeholder', copy.placeholder);
+    if (sendBtn) sendBtn.textContent = copy.sendBtn;
+    if (clearBtn) clearBtn.setAttribute('title', copy.clearTitle);
+    if (closeBtn) closeBtn.setAttribute('title', copy.closeTitle);
+
+    if (quickBar) {
+      quickBar.innerHTML = `
+        <span class="chatbot-quick-title">${escapeHtml(copy.quickLabel)}</span>
+        <div class="chatbot-chips">
+          ${copy.quickChips
+            .slice(0, 4)
+            .map((c) => `<button type="button" class="chatbot-chip" data-chat-chip="${escapeHtml(c)}">${escapeHtml(c)}</button>`)
+            .join('')}
+        </div>
+      `;
+    }
+
+    if (chatState.messages.length === 1 && chatState.messages[0].sender === 'bot') {
+      chatState.messages[0].lines = [copy.welcome];
+    }
+    renderMessages();
+  }
+
+  function sendUserQuery(text) {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+
+    appendMessage('user', [trimmed], false);
+    const result = resolveBotAnswer(trimmed);
+    appendMessage('bot', result.lines, !result.inScope);
+  }
+
+  function toggleChatWindow(forceState) {
+    const win = document.getElementById('chatbotWindow');
+    const launcher = document.getElementById('chatbotLauncher');
+    if (!win || !launcher) return;
+
+    chatState.isOpen = typeof forceState === 'boolean' ? forceState : !chatState.isOpen;
+    win.classList.toggle('open', chatState.isOpen);
+    launcher.setAttribute('aria-expanded', chatState.isOpen ? 'true' : 'false');
+
+    if (chatState.isOpen) {
+      document.getElementById('chatbotInput')?.focus();
+    }
+  }
+
+  function initChatbot() {
+    const copy = getCopy();
+    chatState.messages = [{ sender: 'bot', lines: [copy.welcome], showChips: false }];
+    syncChatbotLanguage();
+
+    document.getElementById('chatbotLauncher')?.addEventListener('click', () => toggleChatWindow());
+    document.getElementById('chatbotCloseBtn')?.addEventListener('click', () => toggleChatWindow(false));
+
+    document.getElementById('chatbotClearBtn')?.addEventListener('click', () => {
+      const currentCopy = getCopy();
+      chatState.messages = [{ sender: 'bot', lines: [currentCopy.welcome], showChips: false }];
+      renderMessages();
+    });
+
+    document.getElementById('chatbotForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('chatbotInput');
+      if (!input) return;
+      const val = input.value;
+      input.value = '';
+      sendUserQuery(val);
+    });
+
+    document.getElementById('chatbotWindow')?.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-chat-chip]');
+      if (chip) {
+        sendUserQuery(chip.getAttribute('data-chat-chip'));
+      }
+    });
+  }
+
+  window.EngChatbot = {
+    init: initChatbot,
+    syncLanguage: syncChatbotLanguage
+  };
+})();

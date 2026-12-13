@@ -213,6 +213,10 @@
     if (state.lastTrackedOrder) {
       renderTrackingResult(state.lastTrackedOrder);
     }
+
+    if (window.EngChatbot && typeof window.EngChatbot.syncLanguage === 'function') {
+      window.EngChatbot.syncLanguage();
+    }
   }
 
   function toggleLanguage() {
@@ -1396,10 +1400,17 @@
 
   // ---------- Initialize App ----------
   function init() {
+    window.EngGearContext = () => ({
+      lang: state.lang,
+      orders: state.orders
+    });
     applyTheme();
     applyLanguage();
     toggleDeliveryFields();
     bindGlobalEvents();
+    if (window.EngChatbot && typeof window.EngChatbot.init === 'function') {
+      window.EngChatbot.init();
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);

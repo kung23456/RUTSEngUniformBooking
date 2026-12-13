@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ENG-GEAR | ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์</title>
+  <meta name="description" content="ระบบสั่งจองเสื้อช็อป เสื้อกิจกรรมคณะ เสื้อกิจกรรมมหาวิทยาลัย และชุดอุปกรณ์นักศึกษาชาย-หญิง คณะวิศวกรรมศาสตร์ พร้อมตรวจสอบสลิปเบื้องต้นและติดตามสถานะ" />
+
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('eng_gear_theme_v1');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var theme = saved || (prefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {}
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Top Announcement Bar -->
+  <div class="announcement-bar no-print">
+    <div class="container announcement-inner">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="announcement-tag">OPEN NOW</span>
+        <span>
+          <span data-i18n="announcePrefix">ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา</span>
+          <strong data-i18n="announceFaculty">คณะวิศวกรรมศาสตร์</strong>
+          <span data-i18n="announceRound">รอบที่ 1/2569</span>
+        </span>
+      </div>
+      <span data-i18n="announceRule">ระบบสั่งจองจะเสร็จสิ้นเมื่อท่านชำระเงินและแนบสลิปถูกต้องแล้วเท่านั้น</span>
+    </div>
+  </div>
+
+  <!-- Sticky Navbar -->
+  <header class="navbar no-print">
+    <div class="container navbar-inner">
+      <a href="#top" class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">ENG-GEAR PRE-ORDER</span>
+          <span class="brand-subtitle" data-i18n="brandSub">ระบบสั่งจองเสื้อและอุปกรณ์ • คณะวิศวกรรมศาสตร์</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" aria-label="เมนูหลัก">
+        <a href="#catalog" class="nav-link" data-i18n="navCatalog">รายการสินค้า</a>
+        <a href="#checkout" class="nav-link" data-i18n="navCheckout">สั่งจอง &amp; ชำระเงิน</a>
+        <a href="#track" class="nav-link" data-i18n="navTrack">ติดตามสถานะ</a>
+        <a href="#faq" class="nav-link" data-i18n="navFaq">คำถามที่พบบ่อย</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="utility-toggle-group">
+          <button type="button" id="themeToggleBtn" class="icon-toggle-btn" aria-label="สลับโหมดกลางวัน/กลางคืน" title="สลับโหมดกลางวัน / กลางคืน">
+            <!-- Sun Icon (shown in dark mode) -->
+            <svg id="themeIconSun" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+            <!-- Moon Icon (shown in light mode) -->
+            <svg id="themeIconMoon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+
+          <button type="button" id="langToggleBtn" class="lang-toggle-btn" aria-label="Switch Language TH/EN" title="สลับภาษาไทย / English">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+            <span id="langLabelText" class="mono">TH</span>
+          </button>
+        </div>
+
+        <button type="button" id="openCartBtn" class="cart-trigger" aria-label="เปิดตะกร้าสั่งจอง">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="21" r="1"></circle>
+            <circle cx="20" cy="21" r="1"></circle>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+          </svg>
+          <span data-i18n="cartBtn">ตะกร้าจอง</span>
+          <span id="cartCountBadge" class="cart-count">0</span>
+        </button>
+
+        <button type="button" id="mobileMenuBtn" class="mobile-menu-btn" aria-label="เปิดเมนูนำทาง">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="mobileNav" class="mobile-nav">
+      <a href="#catalog" class="nav-link" data-i18n="navCatalog">รายการสินค้า</a>
+      <a href="#checkout" class="nav-link" data-i18n="navCheckout">สั่งจอง &amp; ชำระเงิน</a>
+      <a href="#track" class="nav-link" data-i18n="navTrack">ติดตามสถานะ</a>
+      <a href="#faq" class="nav-link" data-i18n="navFaq">คำถามที่พบบ่อย</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero no-print">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-pill">
+            <span class="hero-pill-dot"></span>
+            <span data-i18n="heroPill">ระบบสั่งจองออนไลน์ • คณะวิศวกรรมศาสตร์</span>
+          </div>
+          <h1 data-i18n-html="heroTitle">ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา <span>คณะวิศวกรรมศาสตร์</span></h1>
+          <p class="hero-desc" data-i18n="heroDesc">
+            สั่งจองเสื้อช็อป เสื้อกิจกรรมคณะ เสื้อกิจกรรมมหาวิทยาลัย และชุดอุปกรณ์นักศึกษาชาย–หญิง ตรวจสอบสรุปยอดก่อนยืนยัน พร้อมแนบสลิปและตรวจสอบการโอนเบื้องต้นเพื่อออกใบสั่งจองทันที
+          </p>
+          <div class="hero-cta">
+            <a href="#catalog" class="btn btn-accent btn-lg" data-i18n="heroCtaOrder">เลือกจองสินค้าเลย</a>
+            <a href="#track" class="btn hero-btn-outline btn-lg" data-i18n="heroCtaTrack">ตรวจสอบสถานะการจอง</a>
+          </div>
+          <div class="hero-stats">
+            <div>
+              <div class="hero-stat-val" data-i18n="heroStat1Val">5 รายการหลัก</div>
+              <div class="hero-stat-label" data-i18n="heroStat1Lbl">เสื้อช็อป เสื้อกิจกรรม &amp; ชุดอุปกรณ์ ชาย/หญิง</div>
+            </div>
+            <div>
+              <div class="hero-stat-val" data-i18n="heroStat2Val">โอนกรุงไทย</div>
+              <div class="hero-stat-label" data-i18n="heroStat2Lbl">แนบสลิป &amp; ตรวจสอบเบื้องต้นก่อนออกใบจอง</div>
+            </div>
+            <div>
+              <div class="hero-stat-val" data-i18n="heroStat3Val">ติดตามสถานะ</div>
+              <div class="hero-stat-label" data-i18n="heroStat3Lbl">เช็กความคืบหน้าด้วยรหัสใบจอง / รหัส นศ.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-right-col">
+          <div class="hero-illustration-wrap">
+            <img src="assets/hero-engineering.svg" alt="ภาพประกอบชุดเสื้อช็อป เสื้อกิจกรรม และอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์" />
+          </div>
+
+          <aside class="hero-card" aria-label="กำหนดการสั่งจองและรับสินค้า">
+            <div class="hero-card-header">
+              <span class="hero-card-title" data-i18n="heroCardTitle">กำหนดการสั่งจองและชำระเงิน</span>
+              <span class="badge badge-accent" data-i18n="heroCardBadge">คณะวิศวกรรมศาสตร์</span>
+            </div>
+            <div class="schedule-list">
+              <div class="schedule-item">
+                <span class="schedule-badge" data-i18n="sched1Badge">ขั้นตอนที่ 1</span>
+                <div class="schedule-info">
+                  <strong data-i18n="sched1Title">เลือกสินค้าและระบุไซส์เสื้อ</strong>
+                  <span data-i18n="sched1Sub">ดูขนาดจริงแต่ละไซส์ได้ขณะกดสั่งจอง (ไม่มีจุดบริการลองไซส์)</span>
+                </div>
+              </div>
+              <div class="schedule-item">
+                <span class="schedule-badge" data-i18n="sched2Badge">ขั้นตอนที่ 2</span>
+                <div class="schedule-info">
+                  <strong data-i18n="sched2Title">โอนเงินเข้าบัญชีธนาคารกรุงไทย &amp; แนบสลิป</strong>
+                  <span data-i18n="sched2Sub">ระบบสั่งจองจะเสร็จสิ้นเมื่อชำระเงินและแนบสลิปถูกต้องแล้วเท่านั้น</span>
+                </div>
+              </div>
+              <div class="schedule-item">
+                <span class="schedule-badge" data-i18n="sched3Badge">ขั้นตอนที่ 3</span>
+                <div class="schedule-info">
+                  <strong data-i18n="sched3Title">รับใบสั่งจอง &amp; ติดตามสถานะ</strong>
+                  <span data-i18n="sched3Sub">นำใบสั่งจองมารับสินค้าที่คณะวิศวกรรมศาสตร์ตามรอบกำหนด</span>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4-Step Process -->
+    <section class="section section-alt no-print" style="padding: 44px 0;">
+      <div class="container">
+        <div class="steps-grid">
+          <div class="step-card">
+            <div class="step-top-row">
+              <div class="step-num">01</div>
+              <div class="step-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"></path>
+                </svg>
+              </div>
+            </div>
+            <h3 data-i18n="step1Title">เลือกสินค้าและไซส์</h3>
+            <p data-i18n="step1Desc">เลือกเสื้อช็อป เสื้อกิจกรรม หรือชุดอุปกรณ์นักศึกษาชาย–หญิงลงตะกร้า</p>
+          </div>
+          <div class="step-card">
+            <div class="step-top-row">
+              <div class="step-num">02</div>
+              <div class="step-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+              </div>
+            </div>
+            <h3 data-i18n="step2Title">ตรวจสอบสรุปยอด</h3>
+            <p data-i18n="step2Desc">กรอกข้อมูลนักศึกษาและตรวจสอบยอดรวมสุทธิก่อนดำเนินการโอนเงิน</p>
+          </div>
+          <div class="step-card">
+            <div class="step-top-row">
+              <div class="step-num">03</div>
+              <div class="step-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+                  <line x1="1" y1="10" x2="23" y2="10"></line>
+                </svg>
+              </div>
+            </div>
+            <h3 data-i18n="step3Title">โอนเงิน &amp; ตรวจสลิป</h3>
+            <p data-i18n="step3Desc">โอนเข้าบัญชีธนาคารกรุงไทย แนบสลิป และตรวจสอบความถูกต้องเบื้องต้น</p>
+          </div>
+          <div class="step-card">
+            <div class="step-top-row">
+              <div class="step-num">04</div>
+              <div class="step-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="9 11 12 14 22 4"></polyline>
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                </svg>
+              </div>
+            </div>
+            <h3 data-i18n="step4Title">รับใบจอง &amp; ติดตามผล</h3>
+            <p data-i18n="step4Desc">ระบบออกใบสั่งจองให้ทันที พร้อมติดตามสถานะได้ตลอดเวลา</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Product Catalog Section -->
+    <section id="catalog" class="section no-print">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="section-eyebrow" data-i18n="catEyebrow">PRODUCT CATALOG</span>
+            <h2 class="section-title" data-i18n="catTitle">รายการเสื้อและอุปกรณ์ที่เปิดให้สั่งจอง</h2>
+            <p class="section-subtitle" data-i18n="catSub">มีจำหน่ายเฉพาะ 5 รายการด้านล่าง กดเลือกเพื่อระบุไซส์หรือเพิ่มลงตะกร้า</p>
+          </div>
+        </div>
+
+        <div class="catalog-toolbar">
+          <div class="filter-tabs" role="tablist" aria-label="หมวดหมู่สินค้า">
+            <button type="button" class="filter-tab active" data-category="all" data-i18n="filterAll">ทั้งหมด (5)</button>
+            <button type="button" class="filter-tab" data-category="apparel" data-i18n="filterApparel">เสื้อผ้า (เสื้อช็อป / เสื้อกิจกรรม)</button>
+            <button type="button" class="filter-tab" data-category="kit" data-i18n="filterKit">ชุดอุปกรณ์นักศึกษา ชาย/หญิง</button>
+          </div>
+
+          <div class="search-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="search" id="productSearchInput" class="search-input" placeholder="ค้นหาชื่อสินค้า (เช่น เสื้อช็อป, อุปกรณ์หญิง)..." data-i18n-placeholder="searchPlaceholder" aria-label="ค้นหาสินค้า" />
+          </div>
+        </div>
+
+        <div id="productGrid" class="product-grid">
+          <!-- Rendered dynamically by js/app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Reservation Checkout & Payment Verification Section -->
+    <section id="checkout" class="section">
+      <div class="container">
+        <div class="section-header no-print">
+          <div>
+            <span class="section-eyebrow" data-i18n="chkEyebrow">RESERVATION &amp; PAYMENT</span>
+            <h2 class="section-title" data-i18n="chkTitle">สรุปยอดสั่งจอง ชำระเงิน และยืนยันสลิป</h2>
+            <p class="section-subtitle" data-i18n="chkSub">ดำเนินการตามขั้นตอน: กรอกข้อมูล &rarr; ตรวจสอบสรุปยอด &rarr; โอนเงินและตรวจสลิปเบื้องต้น &rarr; รับใบสั่งจอง</p>
+          </div>
+        </div>
+
+        <div class="mandatory-notice no-print">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:2px;">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <span data-i18n-html="mandatoryRuleHtml"><strong>เงื่อนไขสำคัญ:</strong> ระบบสั่งจองจะเสร็จสิ้นเมื่อท่านชำระเงินและแนบสลิปถูกต้องแล้วเท่านั้น</span>
+        </div>
+
+        <div class="two-col-layout">
+          <!-- Left: Step 1 -> Step 2 -> Receipt -->
+          <div>
+            <!-- Step 1: Student Info & Delivery -->
+            <form id="checkoutForm" class="panel-card no-print" novalidate>
+              <h3 class="panel-title" data-i18n="chkStep1Title">ขั้นตอนที่ 1: ข้อมูลนักศึกษาผู้สั่งจอง</h3>
+              <div class="form-grid" style="margin-bottom: 22px;">
+                <div class="form-group">
+                  <label for="studentName" class="form-label"><span data-i18n="lblName">ชื่อ–นามสกุล</span> <span class="req">*</span></label>
+                  <input type="text" id="studentName" class="form-control" placeholder="เช่น นายวิศวะ ใจดี" data-i18n-placeholder="phName" required />
+                </div>
+                <div class="form-group">
+                  <label for="studentId" class="form-label"><span data-i18n="lblStudentId">รหัสนักศึกษา (8–13 หลัก)</span> <span class="req">*</span></label>
+                  <input type="text" id="studentId" class="form-control mono" placeholder="เช่น 6901045123" data-i18n-placeholder="phStudentId" maxlength="13" required />
+                </div>
+                <div class="form-group">
+                  <label for="studentYear" class="form-label"><span data-i18n="lblYear">ชั้นปี</span> <span class="req">*</span></label>
+                  <select id="studentYear" class="form-control" required>
+                    <option value="" data-i18n="optYearDefault">-- เลือกชั้นปี --</option>
+                    <option value="ปี 1" data-i18n="optYear1">นักศึกษาใหม่ / ปี 1</option>
+                    <option value="ปี 2" data-i18n="optYear2">ปี 2</option>
+                    <option value="ปี 3" data-i18n="optYear3">ปี 3</option>
+                    <option value="ปี 4+" data-i18n="optYear4">ปี 4 ขึ้นไป</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="studentMajor" class="form-label"><span data-i18n="lblMajor">สาขาวิชา</span> <span class="req">*</span></label>
+                  <select id="studentMajor" class="form-control" required>
+                    <option value="">-- เลือกสาขาวิชา --</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="studentPhone" class="form-label"><span data-i18n="lblPhone">เบอร์โทรศัพท์ติดต่อ</span> <span class="req">*</span></label>
+                  <input type="tel" id="studentPhone" class="form-control" placeholder="08X-XXX-XXXX" required />
+                </div>
+                <div class="form-group">
+                  <label for="studentContact" class="form-label" data-i18n="lblContact">Line ID หรือ อีเมลสถาบัน</label>
+                  <input type="text" id="studentContact" class="form-control" placeholder="เช่น @lineid หรือ email@eng.ac.th" data-i18n-placeholder="phContact" />
+                </div>
+              </div>
+
+              <h3 class="panel-title" data-i18n="lblDeliveryTitle">รูปแบบการรับสินค้า</h3>
+              <div class="radio-cards" style="margin-bottom: 16px;">
+                <label class="radio-card">
+                  <input type="radio" name="deliveryMethod" value="pickup" checked />
+                  <div>
+                    <span class="radio-card-title" data-i18n="delPickupTitle">รับด้วยตนเองที่คณะ</span>
+                    <span class="radio-card-sub" data-i18n="delPickupSub">ฟรีค่าธรรมเนียม • คณะวิศวกรรมศาสตร์</span>
+                  </div>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="deliveryMethod" value="shipping" />
+                  <div>
+                    <span class="radio-card-title" data-i18n="delShipTitle">จัดส่งทางพัสดุ EMS</span>
+                    <span class="radio-card-sub" data-i18n="delShipSub">ค่าจัดส่งเหมาจ่าย +60 บาท</span>
+                  </div>
+                </label>
+              </div>
+
+              <div id="pickupSlotGroup" class="form-group" style="margin-bottom: 22px;">
+                <label for="pickupSlot" class="form-label" data-i18n="lblPickupSlot">เลือกรอบวันที่สะดวกมารับสินค้า</label>
+                <select id="pickupSlot" class="form-control">
+                  <option value="รอบที่ 1: 15–17 ก.ค. 2569 (คณะวิศวกรรมศาสตร์)">รอบที่ 1: 15–17 ก.ค. 2569 (09.00–16.30 น.)</option>
+                  <option value="รอบที่ 2: 18–19 ก.ค. 2569 (คณะวิศวกรรมศาสตร์)">รอบที่ 2: 18–19 ก.ค. 2569 (09.00–16.30 น.)</option>
+                  <option value="รับในสัปดาห์เปิดภาคเรียนที่ 1/2569">รับในสัปดาห์เปิดภาคเรียนที่ 1/2569</option>
+                </select>
+              </div>
+
+              <div id="shippingAddressGroup" class="form-group hidden" style="margin-bottom: 22px;">
+                <label for="shippingAddress" class="form-label"><span data-i18n="lblShipAddr">ที่อยู่สำหรับจัดส่งพัสดุ</span> <span class="req">*</span></label>
+                <textarea id="shippingAddress" class="form-control" rows="3" placeholder="บ้านเลขที่ หมู่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์" data-i18n-placeholder="phShipAddr"></textarea>
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-lg btn-block" data-i18n="btnToStep2">สรุปยอดการสั่งจองก่อนยืนยัน &rarr;</button>
+            </form>
+
+            <!-- Step 2: Pre-confirmation Summary + Bank Transfer + Basic Slip Verification -->
+            <div id="paymentVerifyPanel" class="panel-card hidden no-print">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+                <h3 class="panel-title" style="margin-bottom:0;" data-i18n="chkStep2Title">ขั้นตอนที่ 2: สรุปยอด โอนเงิน และตรวจสอบสลิปเบื้องต้น</h3>
+                <button type="button" id="backToStep1Btn" class="btn btn-outline btn-sm" data-i18n="btnBackStep1">&larr; แก้ไขข้อมูลผู้จอง</button>
+              </div>
+
+              <!-- Pre-confirmation Summary -->
+              <div id="preConfirmSummaryBox" class="preconfirm-summary-box">
+                <!-- Populated by js/app.js -->
+              </div>
+
+              <!-- Bank Account Info -->
+              <div class="bank-card">
+                <div class="bank-card-header">
+                  <span class="bank-badge" id="bankNameBadge">ธนาคารกรุงไทย (Krungthai Bank)</span>
+                  <span style="font-size:0.84rem;font-weight:600;color:#0369a1;"><span data-i18n="lblTransferExact">ยอดที่ต้องโอน:</span> <span id="transferExactAmount" class="mono">0 บาท</span></span>
+                </div>
+                <div class="bank-acc-row">
+                  <div>
+                    <div style="font-size:0.78rem;color:var(--text-muted);" data-i18n="lblAccNum">เลขที่บัญชี</div>
+                    <div class="bank-acc-num">663-4-67509-0</div>
+                  </div>
+                  <button type="button" id="copyBankAccBtn" class="btn btn-outline btn-sm" data-i18n="btnCopyAcc">คัดลอกเลขบัญชี</button>
+                </div>
+                <div style="font-size:0.86rem;color:var(--text-main);">
+                  <strong data-i18n="lblAccHolder">ชื่อบัญชี:</strong> <span id="bankHolderText">นายเสรี ทองชุม และ น.ส.สิริภรณ์ ภัทรางกูน และ น.ส.ปานรดา จ่ายวานิชย์</span>
+                </div>
+              </div>
+
+              <!-- Slip Upload & Transfer Details -->
+              <form id="slipVerifyForm" novalidate>
+                <div class="form-grid">
+                  <div class="form-group form-group-full">
+                    <label for="slipFileInput" class="form-label"><span data-i18n="lblSlipUpload">แนบไฟล์สลิปการโอนเงิน (JPG, PNG, WEBP ไม่เกิน 5 MB)</span> <span class="req">*</span></label>
+                    <input type="file" id="slipFileInput" class="form-control" accept="image/jpeg,image/png,image/webp" required />
+                    <div id="slipPreviewBox" class="slip-preview hidden"></div>
+                  </div>
+                  <div class="form-group">
+                    <label for="transferAmountInput" class="form-label"><span data-i18n="lblTransferAmt">ยอดเงินที่โอนตามสลิป (บาท)</span> <span class="req">*</span></label>
+                    <input type="number" id="transferAmountInput" class="form-control mono" placeholder="ระบุยอดโอนให้ตรงกับยอดสุทธิ" data-i18n-placeholder="phTransferAmt" step="1" min="1" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="transferDatetimeInput" class="form-label"><span data-i18n="lblTransferTime">วัน–เวลาที่โอนตามสลิป</span> <span class="req">*</span></label>
+                    <input type="datetime-local" id="transferDatetimeInput" class="form-control mono" required />
+                  </div>
+                  <div class="form-group form-group-full">
+                    <label for="transferRefInput" class="form-label"><span data-i18n="lblTransferRef">เลขที่อ้างอิงสลิป / 4 ตัวท้ายรหัสอ้างอิง</span> <span class="req">*</span></label>
+                    <input type="text" id="transferRefInput" class="form-control mono" placeholder="เช่น 4591 หรือ 016345901234" data-i18n-placeholder="phTransferRef" maxlength="30" required />
+                  </div>
+                </div>
+
+                <!-- Basic Slip Verification Result -->
+                <div class="slip-verify-box">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                    <strong style="font-size:0.9rem;color:var(--secondary);" data-i18n="lblVerifyResult">ผลการตรวจสอบสลิปเบื้องต้น</strong>
+                    <button type="button" id="runSlipCheckBtn" class="btn btn-accent btn-sm" data-i18n="btnRunSlipCheck">ตรวจสอบสลิปเบื้องต้น</button>
+                  </div>
+                  <div id="slipChecklistBox" class="slip-check-list">
+                    <div class="slip-check-item" data-i18n="slipPromptIdle">• กรุณาแนบไฟล์รูปภาพสลิปและกรอกข้อมูลการโอน แล้วกด "ตรวจสอบสลิปเบื้องต้น"</div>
+                  </div>
+                </div>
+
+                <div style="margin-top:18px;">
+                  <button type="submit" id="finalConfirmOrderBtn" class="btn btn-primary btn-lg btn-block" disabled data-i18n="btnFinalConfirm">
+                    ยืนยันการโอนเงินและออกใบสั่งจอง
+                  </button>
+                  <p style="font-size:0.78rem;color:var(--text-muted);text-align:center;margin-top:8px;" data-i18n="finalNote">
+                    ระบบสั่งจองจะเสร็จสิ้นเมื่อท่านชำระเงินและแนบสลิปถูกต้องแล้วเท่านั้น
+                  </p>
+                </div>
+              </form>
+            </div>
+
+            <!-- Step 3: Official Booking Receipt Output -->
+            <div id="receiptSection" class="receipt-box hidden">
+              <!-- Populated by js/app.js -->
+            </div>
+          </div>
+
+          <!-- Right: Order Summary Sidebar -->
+          <aside class="panel-card no-print">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+              <h3 class="panel-title" style="margin-bottom:0;" data-i18n="sideSummaryTitle">สรุปรายการในตะกร้า</h3>
+              <button type="button" id="editCartFromSummaryBtn" class="btn btn-ghost btn-sm" data-i18n="btnEditCart">แก้ไขตะกร้า</button>
+            </div>
+            <div id="checkoutSummaryItems" class="summary-items">
+              <!-- Populated by js/app.js -->
+            </div>
+            <div class="summary-totals">
+              <div class="summary-row">
+                <span data-i18n="sideSubtotal">รวมค่าสินค้า</span>
+                <span id="summarySubtotal">0 บาท</span>
+              </div>
+              <div class="summary-row">
+                <span data-i18n="sideShipping">ค่าจัดส่งพัสดุ</span>
+                <span id="summaryShipping">0 บาท (รับที่คณะ)</span>
+              </div>
+              <div class="summary-row total">
+                <span data-i18n="sideGrandTotal">ยอดสุทธิทั้งสิ้น</span>
+                <span id="summaryGrandTotal">0 บาท</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Order Tracking Section -->
+    <section id="track" class="section section-alt no-print">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="section-eyebrow" data-i18n="trkEyebrow">ORDER TRACKING</span>
+            <h2 class="section-title" data-i18n="trkTitle">ตรวจสอบสถานะใบสั่งจอง</h2>
+            <p class="section-subtitle" data-i18n="trkSub">กรอกรหัสใบจองหรือรหัสนักศึกษาเพื่อดูสถานะการตรวจสอบสลิปและการจัดเตรียมสินค้า</p>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <form id="trackForm" class="track-search-bar">
+            <input type="text" id="trackQueryInput" class="form-control mono" placeholder="ระบุรหัสใบจอง (เช่น ENG-2569-0101) หรือ รหัสนักศึกษา..." data-i18n-placeholder="trkPlaceholder" aria-label="ค้นหาสถานะการจอง" />
+            <button type="submit" class="btn btn-primary" data-i18n="trkBtn">ค้นหาสถานะ</button>
+          </form>
+
+          <div class="sample-ids">
+            <span data-i18n="trkSamples">ตัวอย่างรหัสสำหรับทดลองค้นหา:</span>
+            <button type="button" class="sample-id-btn" data-sample-track="ENG-2569-0101">ENG-2569-0101</button>
+            <button type="button" class="sample-id-btn" data-sample-track="ENG-2569-0102">ENG-2569-0102</button>
+            <button type="button" class="sample-id-btn" data-sample-track="6901045123">6901045123</button>
+          </div>
+
+          <div id="trackResultContainer">
+            <p style="color:var(--text-muted);font-size:0.92rem;" data-i18n="trkEmptyPrompt">กรุณากรอกรหัสใบจองหรือรหัสนักศึกษา แล้วกด "ค้นหาสถานะ" เพื่อแสดงรายละเอียด</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Section -->
+    <section id="faq" class="section no-print">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="section-eyebrow" data-i18n="faqEyebrow">FAQ</span>
+            <h2 class="section-title" data-i18n="faqTitle">คำถามที่พบบ่อย</h2>
+          </div>
+        </div>
+
+        <div id="faqList" class="faq-list">
+          <!-- Rendered dynamically by js/app.js -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer no-print">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h4 data-i18n="footerTitle">ENG-GEAR • คณะวิศวกรรมศาสตร์</h4>
+          <p data-i18n="footerDesc">ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์ สำหรับนักศึกษาใหม่และนักศึกษาปัจจุบัน ระบบสั่งจองจะเสร็จสิ้นเมื่อท่านชำระเงินและแนบสลิปถูกต้องแล้วเท่านั้น</p>
+        </div>
+        <div>
+          <h4 data-i18n="footerMenu">เมนูลัด</h4>
+          <ul>
+            <li><a href="#catalog" data-i18n="navCatalog">รายการสินค้า</a></li>
+            <li><a href="#checkout" data-i18n="navCheckout">สั่งจอง &amp; ชำระเงิน</a></li>
+            <li><a href="#track" data-i18n="navTrack">ติดตามสถานะ</a></li>
+            <li><a href="#faq" data-i18n="navFaq">คำถามที่พบบ่อย</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 data-i18n="footerContact">บัญชีรับโอน &amp; ติดต่อคณะ</h4>
+          <p><strong id="footerBankLabel">ธนาคารกรุงไทย:</strong> <span class="mono">663-4-67509-0</span></p>
+          <p><strong data-i18n="lblAccHolder">ชื่อบัญชี:</strong> นายเสรี ทองชุม และ น.ส.สิริภรณ์ ภัทรางกูน และ น.ส.ปานรดา จ่ายวานิชย์</p>
+          <p data-i18n="footerLoc">สถานที่ติดต่อ: คณะวิศวกรรมศาสตร์ (วันจันทร์–ศุกร์ 09.00–16.30 น.)</p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span data-i18n="footerCopy">&copy; 2569 ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์</span>
+        <span data-i18n="footerNote">หมายเหตุ: โปรดตรวจสอบขนาดและยอดโอนให้ถูกต้องก่อนกดยืนยันสั่งจอง</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Backdrop for Modal & Drawer -->
+  <div id="uiBackdrop" class="backdrop no-print"></div>
+
+  <!-- Product Option Modal -->
+  <div id="productModal" class="modal no-print" role="dialog" aria-modal="true" aria-labelledby="modalProductTitle">
+    <div class="modal-header">
+      <div>
+        <span id="modalProductCode" class="mono" style="font-size:0.75rem;color:var(--text-light);"></span>
+        <h3 id="modalProductTitle" style="font-size:1.1rem;color:var(--secondary);">เลือกตัวเลือกสินค้า</h3>
+      </div>
+      <button type="button" id="closeModalBtn" class="modal-close" aria-label="ปิดหน้าต่าง">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div id="modalProductBody" class="modal-body">
+      <!-- Populated dynamically by js/app.js -->
+    </div>
+  </div>
+
+  <!-- Slide-over Cart Drawer -->
+  <aside id="cartDrawer" class="drawer no-print" aria-label="ตะกร้าสินค้าที่เลือกจอง">
+    <div class="drawer-header">
+      <div>
+        <h3 style="font-size:1.05rem;color:var(--secondary);" data-i18n="drawerTitle">ตะกร้าสั่งจองของฉัน</h3>
+        <span id="drawerItemCountText" style="font-size:0.8rem;color:var(--text-muted);">0 รายการ</span>
+      </div>
+      <button type="button" id="closeCartBtn" class="modal-close" aria-label="ปิดตะกร้า">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div id="cartDrawerBody" class="drawer-body">
+      <!-- Populated dynamically by js/app.js -->
+    </div>
+    <div class="drawer-footer">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <span style="color:var(--text-muted);font-size:0.92rem;" data-i18n="drawerSubtotalLbl">ยอดรวมค่าสินค้า</span>
+        <strong id="drawerSubtotal" style="font-size:1.2rem;color:var(--primary);">0 บาท</strong>
+      </div>
+      <button type="button" id="proceedCheckoutBtn" class="btn btn-primary btn-block" data-i18n="drawerProceed">ดำเนินการกรอกข้อมูลสั่งจอง</button>
+    </div>
+  </aside>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container no-print" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

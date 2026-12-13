@@ -1,0 +1,1406 @@
+/**
+ * Application Logic (Day/Night Mode + Bilingual TH/EN)
+ * ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์
+ */
+
+(() => {
+  'use strict';
+
+  const STORAGE_KEYS = {
+    CART: 'eng_gear_cart_v3',
+    ORDERS: 'eng_gear_orders_v3',
+    THEME: 'eng_gear_theme_v1',
+    LANG: 'eng_gear_lang_v1'
+  };
+
+  const ALLOWED_SLIP_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  const MAX_SLIP_BYTES = 5 * 1024 * 1024;
+
+  const PICKUP_SLOTS = [
+    {
+      id: 'slot1',
+      th: 'รอบที่ 1: 15–17 ก.ค. 2569 (09.00–16.30 น. คณะวิศวกรรมศาสตร์)',
+      en: 'Round 1: 15–17 Jul 2026 (09:00–16:30, Faculty of Engineering)'
+    },
+    {
+      id: 'slot2',
+      th: 'รอบที่ 2: 18–19 ก.ค. 2569 (09.00–16.30 น. คณะวิศวกรรมศาสตร์)',
+      en: 'Round 2: 18–19 Jul 2026 (09:00–16:30, Faculty of Engineering)'
+    },
+    {
+      id: 'slot3',
+      th: 'รับในสัปดาห์เปิดภาคเรียนที่ 1/2569',
+      en: 'Opening Week of Semester 1/2569'
+    }
+  ];
+
+  function detectInitialTheme() {
+    const saved = loadStorage(STORAGE_KEYS.THEME, null);
+    if (saved === 'dark' || saved === 'light') return saved;
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return prefersDark ? 'dark' : 'light';
+  }
+
+  function detectInitialLang() {
+    const saved = loadStorage(STORAGE_KEYS.LANG, null);
+    return saved === 'en' ? 'en' : 'th';
+  }
+
+  const state = {
+    theme: detectInitialTheme(),
+    lang: detectInitialLang(),
+    activeCategory: 'all',
+    searchQuery: '',
+    cart: loadStorage(STORAGE_KEYS.CART, []),
+    orders: loadStorage(STORAGE_KEYS.ORDERS, INITIAL_SAMPLE_ORDERS),
+    selectedProduct: null,
+    modalOptions: {},
+    pendingDraft: null,
+    slipFileMeta: null,
+    slipVerified: false,
+    lastReceiptOrder: null,
+    lastTrackedOrder: null
+  };
+
+  // ---------- Storage & Utility Helpers ----------
+  function loadStorage(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === null) return fallback;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return raw;
+      }
+    } catch {
+      return fallback;
+    }
+  }
+
+  function saveStorage(key, value) {
+    try {
+      localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function t(key) {
+    const dict = I18N[state.lang] || I18N.th;
+    return dict[key] ?? I18N.th[key] ?? key;
+  }
+
+  function formatBaht(amount) {
+    const num = Number(amount || 0).toLocaleString('en-US');
+    return `${num} ${t('currency')}`;
+  }
+
+  function showToast(message) {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => {
+      toast.remove();
+    }, 3200);
+  }
+
+  function getLocalizedField(obj, baseKey) {
+    if (!obj) return '';
+    const suffix = state.lang === 'en' ? 'En' : 'Th';
+    return obj[`${baseKey}${suffix}`] ?? obj[`${baseKey}Th`] ?? obj[baseKey] ?? '';
+  }
+
+  function getProductDisplayName(item) {
+    return state.lang === 'en' ? item.nameEn || item.name : item.nameTh || item.name;
+  }
+
+  function getUnitPrice(product, options) {
+    const sizePricing = product.variants?.sizePricing;
+    if (sizePricing && options?.size && sizePricing[options.size] !== undefined) {
+      return sizePricing[options.size];
+    }
+    return product.price;
+  }
+
+  // ---------- Theme (Day / Night Mode) ----------
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', state.theme);
+    const sunIcon = document.getElementById('themeIconSun');
+    const moonIcon = document.getElementById('themeIconMoon');
+    const btn = document.getElementById('themeToggleBtn');
+
+    if (state.theme === 'dark') {
+      sunIcon.classList.remove('hidden');
+      moonIcon.classList.add('hidden');
+      btn.setAttribute('title', state.lang === 'en' ? 'Switch to Day Mode' : 'สลับเป็นโหมดกลางวัน');
+    } else {
+      sunIcon.classList.add('hidden');
+      moonIcon.classList.remove('hidden');
+      btn.setAttribute('title', state.lang === 'en' ? 'Switch to Night Mode' : 'สลับเป็นโหมดกลางคืน');
+    }
+  }
+
+  function toggleTheme() {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    saveStorage(STORAGE_KEYS.THEME, state.theme);
+    applyTheme();
+    showToast(
+      state.theme === 'dark'
+        ? state.lang === 'en'
+          ? 'Night mode enabled'
+          : 'เปิดโหมดกลางคืนแล้ว'
+        : state.lang === 'en'
+          ? 'Day mode enabled'
+          : 'เปิดโหมดกลางวันแล้ว'
+    );
+  }
+
+  // ---------- Language (TH / EN) ----------
+  function applyLanguage() {
+    document.documentElement.lang = state.lang;
+    document.title = t('pageTitle');
+    document.getElementById('langLabelText').textContent = state.lang.toUpperCase();
+
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      el.textContent = t(key);
+    });
+
+    document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+      const key = el.getAttribute('data-i18n-html');
+      el.innerHTML = t(key);
+    });
+
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+      const key = el.getAttribute('data-i18n-placeholder');
+      el.setAttribute('placeholder', t(key));
+    });
+
+    document.getElementById('bankNameBadge').textContent =
+      state.lang === 'en' ? BANK_ACCOUNT_INFO.bankNameEn : BANK_ACCOUNT_INFO.bankNameTh;
+    document.getElementById('bankHolderText').textContent =
+      state.lang === 'en' ? BANK_ACCOUNT_INFO.accountNameEn : BANK_ACCOUNT_INFO.accountNameTh;
+    document.getElementById('footerBankLabel').textContent =
+      state.lang === 'en' ? 'Krungthai Bank:' : 'ธนาคารกรุงไทย:';
+
+    populateMajorSelect();
+    populatePickupSlots();
+    renderCatalog();
+    renderFaq();
+    updateCartUI();
+    applyTheme();
+
+    if (state.selectedProduct && document.getElementById('productModal').classList.contains('open')) {
+      document.getElementById('modalProductTitle').textContent = getProductDisplayName(state.selectedProduct);
+      renderProductModalBody();
+    }
+
+    if (state.lastReceiptOrder && !document.getElementById('receiptSection').classList.contains('hidden')) {
+      renderReceipt(state.lastReceiptOrder);
+    }
+
+    if (state.lastTrackedOrder) {
+      renderTrackingResult(state.lastTrackedOrder);
+    }
+  }
+
+  function toggleLanguage() {
+    state.lang = state.lang === 'th' ? 'en' : 'th';
+    saveStorage(STORAGE_KEYS.LANG, state.lang);
+    applyLanguage();
+    showToast(state.lang === 'en' ? 'Switched to English' : 'เปลี่ยนเป็นภาษาไทยแล้ว');
+  }
+
+  // ---------- Catalog Rendering ----------
+  function renderCatalog() {
+    const grid = document.getElementById('productGrid');
+    const query = state.searchQuery.trim().toLowerCase();
+
+    const filtered = PRODUCT_CATALOG.filter((item) => {
+      const matchCat = state.activeCategory === 'all' || item.category === state.activeCategory;
+      const matchQuery =
+        !query ||
+        item.nameTh.toLowerCase().includes(query) ||
+        item.nameEn.toLowerCase().includes(query) ||
+        item.code.toLowerCase().includes(query) ||
+        item.descriptionTh.toLowerCase().includes(query) ||
+        item.descriptionEn.toLowerCase().includes(query);
+      return matchCat && matchQuery;
+    });
+
+    if (!filtered.length) {
+      grid.innerHTML = `
+        <div class="empty-state">
+          <p style="font-size:1rem;font-weight:600;margin-bottom:6px;">
+            ${state.lang === 'en' ? `No products found matching "${escapeHtml(state.searchQuery)}"` : `ไม่พบสินค้าที่ตรงกับคำค้นหา "${escapeHtml(state.searchQuery)}"`}
+          </p>
+          <p style="font-size:0.86rem;">
+            ${state.lang === 'en' ? 'Try clearing the search box or choosing "All (5)".' : 'ลองล้างคำค้นหาหรือเลือกดูหมวดหมู่ "ทั้งหมด (5)"'}
+          </p>
+        </div>
+      `;
+      return;
+    }
+
+    grid.innerHTML = filtered
+      .map((item) => {
+        const badgeClass = `badge-${item.badgeType || 'primary'}`;
+        const name = getProductDisplayName(item);
+        const catLabel = getLocalizedField(item, 'categoryLabel');
+        const badgeText = getLocalizedField(item, 'badge');
+        const desc = getLocalizedField(item, 'description');
+        const priceNote = getLocalizedField(item, 'priceNote');
+        const chips = state.lang === 'en' ? item.metaChipsEn : item.metaChipsTh;
+        const chipsHtml = (chips || []).map((c) => `<span class="meta-chip">${escapeHtml(c)}</span>`).join('');
+        const priceDisplay = item.variants?.sizePricing
+          ? `${t('startingFrom')} ${formatBaht(item.price)}`
+          : formatBaht(item.price);
+
+        return `
+          <article class="product-card">
+            <div class="product-visual product-visual-photo">
+              <span class="product-code">${escapeHtml(item.code)}</span>
+              <div class="product-badge-wrap">
+                <span class="badge ${badgeClass}">${escapeHtml(badgeText)}</span>
+              </div>
+              <img src="${escapeHtml(item.image)}" alt="${escapeHtml(name)}" class="product-img" loading="lazy" />
+            </div>
+            <div class="product-body">
+              <span class="product-cat">${escapeHtml(catLabel)}</span>
+              <h3 class="product-title">${escapeHtml(name)}</h3>
+              <p class="product-desc">${escapeHtml(desc)}</p>
+              <div class="product-meta">${chipsHtml}</div>
+              <div class="product-footer">
+                <div class="price-block">
+                  <span class="price-current">${escapeHtml(priceDisplay)}</span>
+                  ${priceNote ? `<span style="font-size:0.74rem;color:var(--text-muted);">${escapeHtml(priceNote)}</span>` : ''}
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" data-open-product="${escapeHtml(item.id)}">
+                  ${escapeHtml(t('btnSelectOrder'))}
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+  }
+
+  // ---------- Product Options Modal ----------
+  function openProductModal(productId) {
+    const product = PRODUCT_CATALOG.find((p) => p.id === productId);
+    if (!product) return;
+
+    state.selectedProduct = product;
+    const v = product.variants || {};
+    state.modalOptions = {
+      majorId: v.majors ? v.majors[0].id : null,
+      size: v.sizes ? v.sizes[2] || v.sizes[0] : null,
+      optionId: v.options ? v.options[0].id : null,
+      qty: 1
+    };
+
+    document.getElementById('modalProductCode').textContent = product.code;
+    document.getElementById('modalProductTitle').textContent = getProductDisplayName(product);
+
+    renderProductModalBody();
+    openOverlay('productModal');
+  }
+
+  function renderSizePills(sizes, sizePricing) {
+    if (!sizes || !sizes.length) return '';
+    const currencyUnit = state.lang === 'en' ? 'THB' : '฿';
+    const pills = sizes
+      .map((val) => {
+        const isSel = state.modalOptions.size === val ? 'selected' : '';
+        const priceTag = sizePricing && sizePricing[val] ? ` (${sizePricing[val]} ${currencyUnit})` : '';
+        return `<button type="button" class="option-pill ${isSel}" data-modal-size="${escapeHtml(val)}">${escapeHtml(val)}${escapeHtml(priceTag)}</button>`;
+      })
+      .join('');
+
+    return `
+      <div class="form-group" style="margin-bottom:16px;">
+        <span class="form-label">${state.lang === 'en' ? 'Select Shirt Size' : 'เลือกไซส์เสื้อ'}</span>
+        <div class="option-pills">${pills}</div>
+      </div>
+    `;
+  }
+
+  function renderOptionPills(options) {
+    if (!options || !options.length) return '';
+    const pills = options
+      .map((opt) => {
+        const label = state.lang === 'en' ? opt.en : opt.th;
+        const isSel = state.modalOptions.optionId === opt.id ? 'selected' : '';
+        return `<button type="button" class="option-pill ${isSel}" data-modal-option-id="${escapeHtml(opt.id)}">${escapeHtml(label)}</button>`;
+      })
+      .join('');
+
+    return `
+      <div class="form-group" style="margin-bottom:16px;">
+        <span class="form-label">${state.lang === 'en' ? 'Set Contents' : 'รายละเอียดชุดอุปกรณ์'}</span>
+        <div class="option-pills">${pills}</div>
+      </div>
+    `;
+  }
+
+  function renderProductModalBody() {
+    const product = state.selectedProduct;
+    if (!product) return;
+
+    const v = product.variants || {};
+    const opt = state.modalOptions;
+    const unitPrice = getUnitPrice(product, opt);
+    const desc = getLocalizedField(product, 'description');
+
+    const majorSelectHtml = v.majors
+      ? `
+        <div class="form-group" style="margin-bottom:16px;">
+          <label for="modalMajorSelect" class="form-label">${state.lang === 'en' ? 'Department / Major' : 'สาขาวิชา'}</label>
+          <select id="modalMajorSelect" class="form-control">
+            ${v.majors
+              .map((m) => {
+                const mLabel = state.lang === 'en' ? m.en : m.th;
+                return `<option value="${escapeHtml(m.id)}" ${opt.majorId === m.id ? 'selected' : ''}>${escapeHtml(mLabel)}</option>`;
+              })
+              .join('')}
+          </select>
+        </div>`
+      : '';
+
+    const previewHtml = product.image
+      ? `
+        <div class="modal-product-preview">
+          <img src="${escapeHtml(product.image)}" alt="${escapeHtml(getProductDisplayName(product))}" />
+        </div>`
+      : '';
+
+    const sizeSpec =
+      opt.size && product.sizeChartKey && SIZE_SPECS[product.sizeChartKey]?.[opt.size]
+        ? SIZE_SPECS[product.sizeChartKey][opt.size]
+        : null;
+    const sizeSpecHtml = sizeSpec
+      ? `<div class="selected-size-spec">${
+          state.lang === 'en'
+            ? `Official Size <strong class="mono">${escapeHtml(opt.size)}</strong>: Chest <strong>${escapeHtml(sizeSpec.chest)}</strong> • Length <strong>${escapeHtml(sizeSpec.length)}</strong>`
+            : `ขนาดจริงไซส์ <strong class="mono">${escapeHtml(opt.size)}</strong>: รอบอก <strong>${escapeHtml(sizeSpec.chest)}</strong> • ความยาว <strong>${escapeHtml(sizeSpec.length)}</strong>`
+        }</div>`
+      : '';
+
+    const body = document.getElementById('modalProductBody');
+    body.innerHTML = `
+      ${previewHtml}
+      <p style="font-size:0.9rem;color:var(--text-muted);margin-bottom:18px;">${escapeHtml(desc)}</p>
+      ${majorSelectHtml}
+      ${renderSizePills(v.sizes, v.sizePricing)}
+      ${sizeSpecHtml ? `<div style="margin-top:-8px;margin-bottom:16px;">${sizeSpecHtml}</div>` : ''}
+      ${renderOptionPills(v.options)}
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:14px;border-top:1px solid var(--border);flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span class="form-label">${escapeHtml(t('qtyLabel'))}</span>
+          <div class="qty-control">
+            <button type="button" id="modalQtyMinus">-</button>
+            <span id="modalQtyVal">${opt.qty}</span>
+            <button type="button" id="modalQtyPlus">+</button>
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <span style="display:block;font-size:0.78rem;color:var(--text-muted);">${escapeHtml(t('unitPriceLabel'))} ${formatBaht(unitPrice)}</span>
+          <strong id="modalTotalPrice" style="font-size:1.25rem;color:var(--primary);">${formatBaht(unitPrice * opt.qty)}</strong>
+        </div>
+      </div>
+      <div style="margin-top:18px;display:flex;gap:10px;">
+        <button type="button" id="confirmAddToCartBtn" class="btn btn-primary btn-block">${escapeHtml(t('btnAddCart'))}</button>
+      </div>
+    `;
+
+    bindModalEvents();
+  }
+
+  function bindModalEvents() {
+    const body = document.getElementById('modalProductBody');
+
+    body.querySelectorAll('[data-modal-size]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.modalOptions.size = btn.getAttribute('data-modal-size');
+        renderProductModalBody();
+      });
+    });
+
+    body.querySelectorAll('[data-modal-option-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.modalOptions.optionId = btn.getAttribute('data-modal-option-id');
+        renderProductModalBody();
+      });
+    });
+
+    const majorSelect = document.getElementById('modalMajorSelect');
+    if (majorSelect) {
+      majorSelect.addEventListener('change', (e) => {
+        state.modalOptions.majorId = e.target.value;
+      });
+    }
+
+    document.getElementById('modalQtyMinus').addEventListener('click', () => {
+      if (state.modalOptions.qty > 1) {
+        state.modalOptions.qty -= 1;
+        renderProductModalBody();
+      }
+    });
+
+    document.getElementById('modalQtyPlus').addEventListener('click', () => {
+      if (state.modalOptions.qty < 20) {
+        state.modalOptions.qty += 1;
+        renderProductModalBody();
+      }
+    });
+
+    document.getElementById('confirmAddToCartBtn').addEventListener('click', handleAddToCart);
+  }
+
+  function formatCartItemSummary(item) {
+    const product = PRODUCT_CATALOG.find((p) => p.id === item.productId);
+    if (!product && item.summary) return item.summary;
+    const parts = [];
+    if (item.majorId) {
+      const m = ENGINEERING_MAJORS.find((mj) => mj.id === item.majorId);
+      parts.push(m ? (state.lang === 'en' ? m.en : m.th) : item.majorId);
+    }
+    if (item.size) {
+      const spec = product?.sizeChartKey && SIZE_SPECS[product.sizeChartKey]?.[item.size];
+      if (state.lang === 'en') {
+        parts.push(spec ? `Size ${item.size} (Chest ${spec.chest}, Length ${spec.length})` : `Size ${item.size}`);
+      } else {
+        parts.push(spec ? `ไซส์ ${item.size} (อก ${spec.chest} ยาว ${spec.length})` : `ไซส์ ${item.size}`);
+      }
+    }
+    if (item.optionId && product?.variants?.options) {
+      const optObj = product.variants.options.find((o) => o.id === item.optionId);
+      if (optObj) parts.push(state.lang === 'en' ? optObj.en : optObj.th);
+    }
+    return parts.join(' | ') || item.summary || '';
+  }
+
+  function getCartItemName(item) {
+    const product = PRODUCT_CATALOG.find((p) => p.id === item.productId);
+    if (product) return getProductDisplayName(product);
+    return state.lang === 'en' ? item.nameEn || item.name : item.name;
+  }
+
+  function handleAddToCart() {
+    const product = state.selectedProduct;
+    const opt = state.modalOptions;
+    if (!product) return;
+
+    const unitPrice = getUnitPrice(product, opt);
+    const variantKey = `${product.id}::${opt.majorId || ''}::${opt.size || ''}::${opt.optionId || ''}`;
+
+    const existing = state.cart.find((item) => item.variantKey === variantKey);
+    if (existing) {
+      existing.qty += opt.qty;
+    } else {
+      state.cart.push({
+        variantKey,
+        productId: product.id,
+        code: product.code,
+        name: product.nameTh,
+        nameEn: product.nameEn,
+        majorId: opt.majorId,
+        size: opt.size,
+        optionId: opt.optionId,
+        unitPrice,
+        qty: opt.qty
+      });
+    }
+
+    saveStorage(STORAGE_KEYS.CART, state.cart);
+    resetSlipVerification();
+    updateCartUI();
+    closeAllOverlays();
+    showToast(
+      state.lang === 'en'
+        ? `Added "${product.nameEn}" to cart`
+        : `เพิ่ม "${product.nameTh}" ลงตะกร้าแล้ว`
+    );
+  }
+
+  // ---------- Cart & Summary UI ----------
+  function getCartTotals() {
+    const itemCount = state.cart.reduce((sum, item) => sum + item.qty, 0);
+    const subtotal = state.cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
+    const deliveryRadio = document.querySelector('input[name="deliveryMethod"]:checked');
+    const isShipping = deliveryRadio && deliveryRadio.value === 'shipping';
+    const shipping = state.cart.length > 0 && isShipping ? SHIPPING_FEE : 0;
+    return { itemCount, subtotal, shipping, grandTotal: subtotal + shipping, isShipping };
+  }
+
+  function updateCartUI() {
+    const { itemCount, subtotal, shipping, grandTotal, isShipping } = getCartTotals();
+
+    document.getElementById('cartCountBadge').textContent = itemCount;
+    document.getElementById('drawerItemCountText').textContent = `${itemCount} ${t('itemsUnit')}`;
+    document.getElementById('drawerSubtotal').textContent = formatBaht(subtotal);
+
+    const drawerBody = document.getElementById('cartDrawerBody');
+    if (!state.cart.length) {
+      drawerBody.innerHTML = `
+        <div style="text-align:center;padding:40px 16px;color:var(--text-muted);">
+          <p style="font-weight:600;margin-bottom:6px;">${escapeHtml(t('emptyCartDrawerTitle'))}</p>
+          <p style="font-size:0.84rem;">${escapeHtml(t('emptyCartDrawerDesc'))}</p>
+        </div>
+      `;
+    } else {
+      drawerBody.innerHTML = state.cart
+        .map((item, idx) => {
+          const itemName = getCartItemName(item);
+          const itemSummary = formatCartItemSummary(item);
+          return `
+          <div class="cart-item">
+            <div class="cart-item-top">
+              <div>
+                <div class="cart-item-title">${escapeHtml(itemName)}</div>
+                <div class="cart-item-meta">${escapeHtml(itemSummary)} (${formatBaht(item.unitPrice)}/${escapeHtml(t('perPiece'))})</div>
+              </div>
+              <button type="button" class="btn-ghost btn-sm" data-remove-cart="${idx}" style="color:var(--danger);padding:2px 6px;">${escapeHtml(t('removeBtn'))}</button>
+            </div>
+            <div class="cart-item-bottom">
+              <div class="qty-control">
+                <button type="button" data-cart-qty="${idx}" data-delta="-1">-</button>
+                <span>${item.qty}</span>
+                <button type="button" data-cart-qty="${idx}" data-delta="1">+</button>
+              </div>
+              <strong style="color:var(--primary);">${formatBaht(item.unitPrice * item.qty)}</strong>
+            </div>
+          </div>
+        `;
+        })
+        .join('');
+    }
+
+    const summaryContainer = document.getElementById('checkoutSummaryItems');
+    if (!state.cart.length) {
+      summaryContainer.innerHTML = `<p style="color:var(--text-muted);font-size:0.88rem;padding:12px 0;">${escapeHtml(t('emptySummaryText'))}</p>`;
+    } else {
+      summaryContainer.innerHTML = state.cart
+        .map((item) => {
+          const itemName = getCartItemName(item);
+          const itemSummary = formatCartItemSummary(item);
+          return `
+          <div class="summary-item">
+            <div>
+              <strong style="display:block;color:var(--secondary);">${escapeHtml(itemName)} × ${item.qty}</strong>
+              <span style="font-size:0.78rem;color:var(--text-muted);">${escapeHtml(itemSummary)}</span>
+            </div>
+            <strong style="white-space:nowrap;">${formatBaht(item.unitPrice * item.qty)}</strong>
+          </div>
+        `;
+        })
+        .join('');
+    }
+
+    document.getElementById('summarySubtotal').textContent = formatBaht(subtotal);
+    document.getElementById('summaryShipping').textContent = isShipping ? formatBaht(shipping) : t('freePickup');
+    document.getElementById('summaryGrandTotal').textContent = formatBaht(grandTotal);
+
+    if (state.pendingDraft && !document.getElementById('paymentVerifyPanel').classList.contains('hidden')) {
+      renderPreConfirmSummary();
+    }
+  }
+
+  // ---------- Populate Form Selects ----------
+  function populateMajorSelect() {
+    const select = document.getElementById('studentMajor');
+    const prevVal = select.value;
+    select.innerHTML = `<option value="">${escapeHtml(t('optMajorDefault'))}</option>`;
+    ENGINEERING_MAJORS.forEach((major) => {
+      const opt = document.createElement('option');
+      opt.value = major.id;
+      opt.textContent = state.lang === 'en' ? major.en : major.th;
+      select.appendChild(opt);
+    });
+    if (prevVal) select.value = prevVal;
+  }
+
+  function populatePickupSlots() {
+    const select = document.getElementById('pickupSlot');
+    const prevVal = select.value;
+    select.innerHTML = '';
+    PICKUP_SLOTS.forEach((slot) => {
+      const opt = document.createElement('option');
+      opt.value = slot.id;
+      opt.textContent = state.lang === 'en' ? slot.en : slot.th;
+      select.appendChild(opt);
+    });
+    if (prevVal) select.value = prevVal;
+  }
+
+  function getMajorLabel(majorIdOrText) {
+    const m = ENGINEERING_MAJORS.find((mj) => mj.id === majorIdOrText || mj.th === majorIdOrText);
+    if (!m) return majorIdOrText;
+    return state.lang === 'en' ? m.en : m.th;
+  }
+
+  function getPickupSlotLabel(slotIdOrText) {
+    const s = PICKUP_SLOTS.find((sl) => sl.id === slotIdOrText || sl.th === slotIdOrText);
+    if (!s) return slotIdOrText;
+    return state.lang === 'en' ? s.en : s.th;
+  }
+
+  // ---------- Step 1 -> Step 2 Pre-Confirmation & Slip Verification ----------
+  function handleStep1Submit(e) {
+    e.preventDefault();
+
+    if (!state.cart.length) {
+      showToast(
+        state.lang === 'en'
+          ? 'Please add at least 1 item before reviewing your order.'
+          : 'กรุณาเลือกสินค้าอย่างน้อย 1 รายการก่อนสรุปยอดสั่งจอง'
+      );
+      document.getElementById('catalog').scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+
+    const studentName = document.getElementById('studentName').value.trim();
+    const studentId = document.getElementById('studentId').value.trim();
+    const studentYear = document.getElementById('studentYear').value;
+    const studentMajor = document.getElementById('studentMajor').value;
+    const studentPhone = document.getElementById('studentPhone').value.trim();
+    const studentContact = document.getElementById('studentContact').value.trim();
+    const deliveryMethod = document.querySelector('input[name="deliveryMethod"]:checked').value;
+    const pickupSlot = document.getElementById('pickupSlot').value;
+    const shippingAddress = document.getElementById('shippingAddress').value.trim();
+
+    if (!studentName || !studentId || !studentYear || !studentMajor || !studentPhone) {
+      showToast(
+        state.lang === 'en'
+          ? 'Please complete all required (*) student fields.'
+          : 'กรุณากรอกข้อมูลนักศึกษาที่มีเครื่องหมาย * ให้ครบถ้วน'
+      );
+      return;
+    }
+
+    if (!/^\d{8,13}$/.test(studentId)) {
+      showToast(
+        state.lang === 'en'
+          ? 'Student ID must be 8–13 digits.'
+          : 'รหัสนักศึกษาต้องเป็นตัวเลข 8–13 หลัก'
+      );
+      document.getElementById('studentId').focus();
+      return;
+    }
+
+    if (deliveryMethod === 'shipping' && !shippingAddress) {
+      showToast(
+        state.lang === 'en'
+          ? 'Please enter your shipping address.'
+          : 'กรุณากรอกที่อยู่สำหรับจัดส่งพัสดุ'
+      );
+      document.getElementById('shippingAddress').focus();
+      return;
+    }
+
+    state.pendingDraft = {
+      studentName,
+      studentId,
+      studentYear,
+      studentMajor,
+      studentPhone,
+      studentContact,
+      deliveryMethod,
+      pickupSlot: deliveryMethod === 'pickup' ? pickupSlot : shippingAddress
+    };
+
+    renderPreConfirmSummary();
+    document.getElementById('checkoutForm').classList.add('hidden');
+    document.getElementById('paymentVerifyPanel').classList.remove('hidden');
+    document.getElementById('paymentVerifyPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderPreConfirmSummary() {
+    if (!state.pendingDraft) return;
+    const { subtotal, shipping, grandTotal, isShipping } = getCartTotals();
+    const d = state.pendingDraft;
+
+    const itemsListHtml = state.cart
+      .map(
+        (item) => `
+        <div style="display:flex;justify-content:space-between;gap:8px;font-size:0.86rem;padding:4px 0;">
+          <span>${escapeHtml(getCartItemName(item))} (${escapeHtml(formatCartItemSummary(item))}) × ${item.qty}</span>
+          <strong class="mono">${formatBaht(item.unitPrice * item.qty)}</strong>
+        </div>`
+      )
+      .join('');
+
+    const majorLabel = getMajorLabel(d.studentMajor);
+    const deliveryText = isShipping
+      ? `${state.lang === 'en' ? 'EMS Shipping' : 'จัดส่งพัสดุ'} (${escapeHtml(d.pickupSlot)})`
+      : escapeHtml(getPickupSlotLabel(d.pickupSlot));
+
+    document.getElementById('preConfirmSummaryBox').innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="color:var(--secondary);">${state.lang === 'en' ? 'Pre-Confirmation Order Summary' : 'สรุปยอดการสั่งจองก่อนยืนยัน'}</strong>
+        <span class="badge badge-primary">${state.lang === 'en' ? 'Awaiting Payment & Slip' : 'รอโอนเงิน & แนบสลิป'}</span>
+      </div>
+      <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:10px;">
+        ${state.lang === 'en' ? 'Student' : 'ผู้สั่งจอง'}: <strong style="color:var(--text-main);">${escapeHtml(d.studentName)}</strong> (<span class="mono">${escapeHtml(d.studentId)}</span>) • ${escapeHtml(d.studentYear)} ${escapeHtml(majorLabel)}<br/>
+        ${state.lang === 'en' ? 'Delivery' : 'รับสินค้า'}: ${deliveryText}
+      </div>
+      <div style="border-top:1px dashed var(--border-strong);border-bottom:1px dashed var(--border-strong);padding:8px 0;margin-bottom:8px;">
+        ${itemsListHtml || `<span style="color:var(--danger);">${escapeHtml(t('emptySummaryText'))}</span>`}
+        ${isShipping ? `<div style="display:flex;justify-content:space-between;font-size:0.86rem;padding-top:4px;"><span>${escapeHtml(t('sideShipping'))}</span><strong class="mono">${formatBaht(shipping)}</strong></div>` : ''}
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-weight:600;">${state.lang === 'en' ? `Net Transfer Amount (Subtotal ${formatBaht(subtotal)})` : `ยอดเงินสุทธิที่ต้องโอน (รวมค่าสินค้า ${formatBaht(subtotal)})`}</span>
+        <strong style="font-size:1.2rem;color:var(--primary);">${formatBaht(grandTotal)}</strong>
+      </div>
+    `;
+
+    document.getElementById('transferExactAmount').textContent = formatBaht(grandTotal);
+  }
+
+  function resetSlipVerification() {
+    state.slipVerified = false;
+    const btn = document.getElementById('finalConfirmOrderBtn');
+    if (btn) btn.disabled = true;
+    const box = document.getElementById('slipChecklistBox');
+    if (box) {
+      box.innerHTML = `<div class="slip-check-item">${escapeHtml(t('slipPromptIdle'))}</div>`;
+    }
+  }
+
+  function handleSlipFileChange(e) {
+    const file = e.target.files[0];
+    const previewBox = document.getElementById('slipPreviewBox');
+    state.slipFileMeta = null;
+    resetSlipVerification();
+
+    if (!file) {
+      previewBox.classList.add('hidden');
+      return;
+    }
+
+    if (!ALLOWED_SLIP_TYPES.includes(file.type)) {
+      previewBox.classList.add('hidden');
+      showToast(
+        state.lang === 'en'
+          ? 'Only JPG, PNG, or WEBP image files are supported.'
+          : 'รองรับเฉพาะไฟล์รูปภาพ JPG, PNG หรือ WEBP เท่านั้น'
+      );
+      e.target.value = '';
+      return;
+    }
+
+    if (file.size <= 0 || file.size > MAX_SLIP_BYTES) {
+      previewBox.classList.add('hidden');
+      showToast(
+        state.lang === 'en'
+          ? 'Slip image file size must not exceed 5 MB.'
+          : 'ขนาดไฟล์สลิปต้องไม่เกิน 5 MB'
+      );
+      e.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target.result;
+      const img = new Image();
+      img.onload = () => {
+        state.slipFileMeta = {
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+          dataUrl
+        };
+        previewBox.innerHTML = `
+          <img src="${dataUrl}" alt="Slip Preview" />
+          <div>
+            <div>${state.lang === 'en' ? 'Uploaded slip' : 'อัปโหลดสลิปแล้ว'}: <strong>${escapeHtml(file.name)}</strong></div>
+            <div style="font-size:0.76rem;">${img.naturalWidth}×${img.naturalHeight} px • ${(file.size / 1024).toFixed(1)} KB</div>
+          </div>
+        `;
+        previewBox.classList.remove('hidden');
+      };
+      img.onerror = () => {
+        state.slipFileMeta = null;
+        previewBox.classList.add('hidden');
+        showToast(
+          state.lang === 'en'
+            ? 'Unable to read this image file. Please choose another slip image.'
+            : 'ไม่สามารถอ่านไฟล์รูปภาพนี้ได้ กรุณาเลือกไฟล์สลิปใหม่'
+        );
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function runBasicSlipVerification() {
+    if (!state.cart.length) {
+      showToast(state.lang === 'en' ? 'No items in cart.' : 'ไม่พบสินค้าในตะกร้า');
+      return;
+    }
+
+    const { grandTotal } = getCartTotals();
+    const amountVal = Number(document.getElementById('transferAmountInput').value);
+    const datetimeVal = document.getElementById('transferDatetimeInput').value.trim();
+    const refVal = document.getElementById('transferRefInput').value.trim();
+
+    const isEn = state.lang === 'en';
+    const checks = [
+      {
+        ok: Boolean(state.slipFileMeta && state.slipFileMeta.width > 0),
+        passMsg: isEn
+          ? `Valid slip image (${state.slipFileMeta ? escapeHtml(state.slipFileMeta.name) : ''}, ${state.slipFileMeta ? state.slipFileMeta.width + '×' + state.slipFileMeta.height + ' px' : ''})`
+          : `ไฟล์รูปภาพสลิปถูกต้อง (${state.slipFileMeta ? escapeHtml(state.slipFileMeta.name) : ''}, ${state.slipFileMeta ? state.slipFileMeta.width + '×' + state.slipFileMeta.height + ' px' : ''})`,
+        failMsg: isEn
+          ? 'Valid slip image file not attached (JPG/PNG/WEBP)'
+          : 'ยังไม่ได้แนบไฟล์รูปภาพสลิปการโอนเงินที่ถูกต้อง (JPG/PNG/WEBP)'
+      },
+      {
+        ok: Number.isFinite(amountVal) && amountVal === grandTotal,
+        passMsg: isEn
+          ? `Transfer amount matches net total (${formatBaht(grandTotal)})`
+          : `ยอดเงินที่โอนตรงกับยอดสุทธิ (${formatBaht(grandTotal)})`,
+        failMsg: isEn
+          ? `Entered amount (${Number.isFinite(amountVal) && amountVal > 0 ? formatBaht(amountVal) : '0 THB'}) does not match required total (${formatBaht(grandTotal)})`
+          : `ยอดเงินที่ระบุ (${Number.isFinite(amountVal) && amountVal > 0 ? formatBaht(amountVal) : '0 บาท'}) ไม่ตรงกับยอดที่ต้องชำระ (${formatBaht(grandTotal)})`
+      },
+      {
+        ok: Boolean(datetimeVal && !Number.isNaN(Date.parse(datetimeVal))),
+        passMsg: isEn
+          ? `Transfer date & time provided (${escapeHtml(datetimeVal.replace('T', ' '))})`
+          : `ระบุวัน–เวลาที่โอนครบถ้วน (${escapeHtml(datetimeVal.replace('T', ' '))})`,
+        failMsg: isEn ? 'Please enter the transfer date & time from your slip' : 'กรุณาระบุวัน–เวลาที่โอนเงินตามสลิป'
+      },
+      {
+        ok: refVal.length >= 4,
+        passMsg: isEn
+          ? `Slip reference number provided (${escapeHtml(refVal)})`
+          : `ระบุเลขที่อ้างอิงสลิปเรียบร้อย (${escapeHtml(refVal)})`,
+        failMsg: isEn
+          ? 'Please enter at least 4 characters for the slip reference'
+          : 'กรุณาระบุเลขที่อ้างอิงสลิปอย่างน้อย 4 ตัวอักษร'
+      }
+    ];
+
+    const allOk = checks.every((c) => c.ok);
+    state.slipVerified = allOk;
+    document.getElementById('finalConfirmOrderBtn').disabled = !allOk;
+
+    document.getElementById('slipChecklistBox').innerHTML = checks
+      .map(
+        (c) => `
+        <div class="slip-check-item ${c.ok ? 'ok' : 'err'}">
+          <span>${c.ok ? '✓' : '✗'}</span>
+          <span>${c.ok ? c.passMsg : c.failMsg}</span>
+        </div>`
+      )
+      .join('');
+
+    if (allOk) {
+      showToast(
+        isEn
+          ? 'Preliminary slip check passed! You can now confirm your order.'
+          : 'ตรวจสอบสลิปเบื้องต้นผ่านแล้ว สามารถกดยืนยันสั่งจองได้ทันที'
+      );
+    } else {
+      showToast(
+        isEn
+          ? 'Slip check incomplete or mismatched. Please fix items marked with ✗.'
+          : 'ข้อมูลสลิปยังไม่ครบถ้วนหรือไม่ตรงยอด กรุณาตรวจสอบรายการที่ขึ้นเครื่องหมาย ✗'
+      );
+    }
+  }
+
+  function handleFinalOrderConfirm(e) {
+    e.preventDefault();
+
+    if (!state.slipVerified || !state.pendingDraft || !state.cart.length || !state.slipFileMeta) {
+      showToast(t('announceRule'));
+      return;
+    }
+
+    const { grandTotal } = getCartTotals();
+    const transferAmount = Number(document.getElementById('transferAmountInput').value);
+    const transferDatetime = document.getElementById('transferDatetimeInput').value.trim();
+    const transferRef = document.getElementById('transferRefInput').value.trim();
+
+    if (transferAmount !== grandTotal) {
+      resetSlipVerification();
+      showToast(
+        state.lang === 'en'
+          ? 'Total amount changed. Please re-run preliminary slip check.'
+          : 'ยอดเงินเปลี่ยนแปลง กรุณากดตรวจสอบสลิปเบื้องต้นอีกครั้ง'
+      );
+      return;
+    }
+
+    const randomNum = Math.floor(1000 + Math.random() * 9000);
+    const orderId = `ENG-2569-${randomNum}`;
+    const now = new Date();
+    const timestamp = `${now.toLocaleDateString('th-TH')} ${now.toTimeString().slice(0, 5)}`;
+
+    const d = state.pendingDraft;
+    const newOrder = {
+      orderId,
+      studentId: d.studentId,
+      studentName: d.studentName,
+      year: d.studentYear,
+      major: d.studentMajor,
+      phone: d.studentPhone,
+      contact: d.studentContact,
+      deliveryMethod: d.deliveryMethod,
+      pickupSlot: d.pickupSlot,
+      transferAmount,
+      transferDatetime,
+      transferRef,
+      slipFileName: state.slipFileMeta.name,
+      slipDataUrl: state.slipFileMeta.dataUrl,
+      statusStep: 2,
+      createdAt: timestamp,
+      total: grandTotal,
+      items: state.cart.map((item) => ({
+        productId: item.productId,
+        name: item.name,
+        nameEn: item.nameEn,
+        summary: formatCartItemSummary(item),
+        qty: item.qty,
+        unitPrice: item.unitPrice
+      }))
+    };
+
+    state.orders.unshift(newOrder);
+    saveStorage(STORAGE_KEYS.ORDERS, state.orders);
+
+    state.cart = [];
+    state.pendingDraft = null;
+    state.slipFileMeta = null;
+    state.slipVerified = false;
+    state.lastReceiptOrder = newOrder;
+    state.lastTrackedOrder = newOrder;
+    saveStorage(STORAGE_KEYS.CART, state.cart);
+    updateCartUI();
+
+    renderReceipt(newOrder);
+    renderTrackingResult(newOrder);
+    showToast(
+      state.lang === 'en'
+        ? `Payment verified! Booking ID ${orderId} issued.`
+        : `ยืนยันการโอนเงินและออกใบสั่งจอง ${orderId} เรียบร้อยแล้ว`
+    );
+  }
+
+  function renderReceipt(order) {
+    const paymentPanel = document.getElementById('paymentVerifyPanel');
+    const receipt = document.getElementById('receiptSection');
+    const isEn = state.lang === 'en';
+
+    const itemsRows = order.items
+      .map(
+        (item) => `
+        <tr>
+          <td>
+            <strong>${escapeHtml(getCartItemName(item))}</strong>
+            <div style="font-size:0.78rem;color:var(--text-muted);">${escapeHtml(item.summary)}</div>
+          </td>
+          <td class="mono" style="text-align:center;">${item.qty}</td>
+          <td class="mono" style="text-align:right;">${formatBaht(item.unitPrice * item.qty)}</td>
+        </tr>
+      `
+      )
+      .join('');
+
+    const deliveryLabel =
+      order.deliveryMethod === 'pickup'
+        ? `${isEn ? 'Self-Pickup' : 'รับด้วยตนเอง'}: ${getPickupSlotLabel(order.pickupSlot)}`
+        : `${isEn ? 'EMS Shipping' : 'จัดส่งพัสดุ EMS'}: ${order.pickupSlot}`;
+
+    const slipThumbHtml = order.slipDataUrl
+      ? `<img src="${order.slipDataUrl}" alt="Transfer Slip" style="width:68px;height:68px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
+      : '';
+
+    const bankTitle = isEn ? BANK_ACCOUNT_INFO.bankNameEn : BANK_ACCOUNT_INFO.bankNameTh;
+
+    receipt.innerHTML = `
+      <div class="receipt-header">
+        <div>
+          <span class="badge badge-success" style="margin-bottom:6px;">${isEn ? 'Payment & Preliminary Slip Verified' : 'ชำระเงินและตรวจสอบสลิปเบื้องต้นเรียบร้อย'}</span>
+          <h3 style="font-size:1.2rem;color:var(--secondary);">${isEn ? 'Official Student Apparel & Gear Order Slip • Faculty of Engineering' : 'ใบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์'}</h3>
+          <span style="font-size:0.84rem;color:var(--text-muted);">${isEn ? 'Order Date' : 'วันที่ทำรายการ'}: ${escapeHtml(order.createdAt)}</span>
+        </div>
+        <div style="text-align:right;">
+          <span style="display:block;font-size:0.75rem;color:var(--text-muted);">${isEn ? 'Booking ID' : 'รหัสใบสั่งจอง (Booking ID)'}</span>
+          <span class="receipt-id">${escapeHtml(order.orderId)}</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:0.88rem;margin-bottom:16px;padding:12px;background:var(--bg-page);border-radius:8px;">
+        <div><strong>${isEn ? 'Student' : 'ผู้สั่งจอง'}:</strong> ${escapeHtml(order.studentName)}</div>
+        <div><strong>${isEn ? 'Student ID' : 'รหัสนักศึกษา'}:</strong> <span class="mono">${escapeHtml(order.studentId)}</span></div>
+        <div><strong>${isEn ? 'Year / Major' : 'ชั้นปี / สาขา'}:</strong> ${escapeHtml(order.year)} • ${escapeHtml(getMajorLabel(order.major))}</div>
+        <div><strong>${isEn ? 'Phone' : 'เบอร์ติดต่อ'}:</strong> ${escapeHtml(order.phone)}</div>
+        <div style="grid-column:1/-1;"><strong>${isEn ? 'Delivery' : 'การรับสินค้า'}:</strong> ${escapeHtml(deliveryLabel)}</div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:14px;padding:12px;border:1px solid #bae6fd;background:rgba(2,132,199,0.08);border-radius:8px;margin-bottom:16px;font-size:0.84rem;">
+        ${slipThumbHtml}
+        <div>
+          <strong style="color:#0284c7;">${isEn ? 'Transfer Evidence' : 'หลักฐานการโอนเงิน'} (${escapeHtml(bankTitle)})</strong>
+          <div>${isEn ? 'Account No.' : 'เลขที่บัญชี'}: <span class="mono">${escapeHtml(BANK_ACCOUNT_INFO.accountNumber)}</span></div>
+          <div>${isEn ? 'Paid' : 'ยอดโอน'}: <strong class="mono">${formatBaht(order.transferAmount)}</strong> • ${isEn ? 'Time' : 'เวลาโอน'}: <span class="mono">${escapeHtml((order.transferDatetime || '').replace('T', ' '))}</span> • ${isEn ? 'Ref' : 'อ้างอิง'}: <span class="mono">${escapeHtml(order.transferRef)}</span></div>
+          <div style="color:var(--text-muted);">${isEn ? 'Slip file' : 'ไฟล์สลิป'}: ${escapeHtml(order.slipFileName)}</div>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-bottom:16px;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>${isEn ? 'Item' : 'รายการสินค้า'}</th>
+              <th style="text-align:center;">${isEn ? 'Qty' : 'จำนวน'}</th>
+              <th style="text-align:right;">${isEn ? 'Amount' : 'รวมเงิน'}</th>
+            </tr>
+          </thead>
+          <tbody>${itemsRows}</tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:2px solid var(--border);margin-bottom:16px;">
+        <strong>${isEn ? 'Total Paid' : 'ยอดชำระสุทธิทั้งสิ้น'}</strong>
+        <strong style="font-size:1.3rem;color:var(--primary);">${formatBaht(order.total)}</strong>
+      </div>
+
+      <div class="no-print" style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="button" id="printReceiptBtn" class="btn btn-primary">${isEn ? 'Print / Save PDF' : 'พิมพ์ / บันทึกใบสั่งจอง (PDF)'}</button>
+        <button type="button" id="trackThisOrderBtn" class="btn btn-outline">${isEn ? 'Track This Order' : 'ติดตามสถานะใบสั่งจองนี้'}</button>
+        <button type="button" id="newOrderBtn" class="btn btn-ghost">${isEn ? 'Create New Order' : 'สั่งจองรายการใหม่'}</button>
+      </div>
+    `;
+
+    paymentPanel.classList.add('hidden');
+    receipt.classList.remove('hidden');
+
+    document.getElementById('printReceiptBtn').addEventListener('click', () => window.print());
+    document.getElementById('trackThisOrderBtn').addEventListener('click', () => {
+      document.getElementById('trackQueryInput').value = order.orderId;
+      renderTrackingResult(order);
+      document.getElementById('track').scrollIntoView({ behavior: 'smooth' });
+    });
+    document.getElementById('newOrderBtn').addEventListener('click', () => {
+      state.lastReceiptOrder = null;
+      receipt.classList.add('hidden');
+      document.getElementById('checkoutForm').reset();
+      document.getElementById('slipVerifyForm').reset();
+      document.getElementById('slipPreviewBox').classList.add('hidden');
+      resetSlipVerification();
+      document.getElementById('checkoutForm').classList.remove('hidden');
+      toggleDeliveryFields();
+    });
+  }
+
+  // ---------- Order Tracking ----------
+  function handleTrackSearch(queryRaw) {
+    const query = queryRaw.trim().toUpperCase();
+    const container = document.getElementById('trackResultContainer');
+
+    if (!query) {
+      state.lastTrackedOrder = null;
+      container.innerHTML = `<p style="color:var(--danger);font-size:0.9rem;">${
+        state.lang === 'en'
+          ? 'Please enter a Booking ID or Student ID.'
+          : 'กรุณาระบุรหัสใบจองหรือรหัสนักศึกษาที่ต้องการค้นหา'
+      }</p>`;
+      return;
+    }
+
+    const found = state.orders.find(
+      (o) => o.orderId.toUpperCase() === query || o.studentId.toUpperCase() === query
+    );
+
+    if (!found) {
+      state.lastTrackedOrder = null;
+      container.innerHTML = `
+        <div style="padding:18px;border-radius:8px;background:var(--danger-bg);color:var(--danger);font-size:0.9rem;">
+          ${
+            state.lang === 'en'
+              ? `No booking record found for <strong class="mono">${escapeHtml(queryRaw)}</strong>. Please check your ID or click a sample ID above.`
+              : `ไม่พบข้อมูลใบสั่งจองสำหรับรหัส <strong class="mono">${escapeHtml(queryRaw)}</strong> กรุณาตรวจสอบตัวเลขอีกครั้ง หรือกดรหัสตัวอย่างด้านบนเพื่อทดลอง`
+          }
+        </div>
+      `;
+      return;
+    }
+
+    state.lastTrackedOrder = found;
+    renderTrackingResult(found);
+  }
+
+  function renderTrackingResult(order) {
+    const container = document.getElementById('trackResultContainer');
+    const isEn = state.lang === 'en';
+    const steps = [
+      {
+        num: 1,
+        title: isEn ? 'Order Submitted' : 'บันทึกข้อมูลสั่งจอง',
+        sub: isEn ? 'Student details recorded' : 'กรอกข้อมูลผู้จองครบถ้วน'
+      },
+      {
+        num: 2,
+        title: isEn ? 'Slip Pre-Checked' : 'แนบสลิป & ตรวจเบื้องต้น',
+        sub: isEn ? 'Pending staff verification' : 'รอเจ้าหน้าที่คณะยืนยันยอด'
+      },
+      {
+        num: 3,
+        title: isEn ? 'Preparing Items' : 'กำลังจัดเตรียมสินค้า',
+        sub: isEn ? 'Packing shirts & kits' : 'จัดชุดเสื้อและอุปกรณ์ตามใบจอง'
+      },
+      {
+        num: 4,
+        title: isEn ? 'Ready for Pickup / Shipped' : 'พร้อมรับสินค้า / จัดส่ง',
+        sub:
+          order.deliveryMethod === 'pickup'
+            ? isEn
+              ? 'Pickup at Faculty of Engineering'
+              : 'รับได้ที่คณะวิศวกรรมศาสตร์'
+            : isEn
+              ? 'Dispatched via EMS'
+              : 'จัดส่งพัสดุแล้ว'
+      }
+    ];
+
+    const stepperHtml = steps
+      .map((s) => {
+        let cls = '';
+        if (s.num < order.statusStep) cls = 'done';
+        else if (s.num === order.statusStep) cls = 'current';
+        return `
+          <div class="stepper-step ${cls}">
+            <div class="stepper-dot">${s.num < order.statusStep ? '✓' : s.num}</div>
+            <div class="stepper-label">${escapeHtml(s.title)}</div>
+            <div class="stepper-sub">${escapeHtml(s.sub)}</div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const itemsList = order.items
+      .map(
+        (i) =>
+          `<li style="margin-bottom:4px;"><strong>${escapeHtml(getCartItemName(i))}</strong> × ${i.qty} <span style="color:var(--text-muted);">(${escapeHtml(i.summary)})</span></li>`
+      )
+      .join('');
+
+    container.innerHTML = `
+      <div style="border:1px solid var(--border);border-radius:10px;padding:18px;background:var(--bg-card);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--border);">
+          <div>
+            <span style="font-size:0.78rem;color:var(--text-muted);">${isEn ? 'Booking ID' : 'รหัสใบสั่งจอง'}</span>
+            <h4 class="mono" style="font-size:1.15rem;color:var(--primary);">${escapeHtml(order.orderId)}</h4>
+          </div>
+          <div style="text-align:right;font-size:0.86rem;">
+            <div><strong>${escapeHtml(order.studentName)}</strong> (<span class="mono">${escapeHtml(order.studentId)}</span>)</div>
+            <div style="color:var(--text-muted);">${escapeHtml(getMajorLabel(order.major))}</div>
+          </div>
+        </div>
+
+        <div class="stepper">${stepperHtml}</div>
+
+        <div style="font-size:0.88rem;background:var(--bg-page);padding:14px;border-radius:8px;">
+          <strong style="display:block;margin-bottom:6px;">${isEn ? `Ordered Items (Paid ${formatBaht(order.total)})` : `รายการที่สั่งจอง (ชำระแล้ว ${formatBaht(order.total)})`}</strong>
+          <ul style="padding-left:18px;margin-bottom:8px;">${itemsList}</ul>
+          <div style="color:var(--text-muted);"><strong>${isEn ? 'Slip Ref' : 'อ้างอิงสลิป'}:</strong> <span class="mono">${escapeHtml(order.transferRef || '-')}</span> • <strong>${isEn ? 'Pickup / Delivery' : 'จุดรับ/จัดส่ง'}:</strong> ${escapeHtml(getPickupSlotLabel(order.pickupSlot))}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ---------- FAQ Rendering ----------
+  function renderFaq() {
+    const list = document.getElementById('faqList');
+    list.innerHTML = FAQ_DATA.map((item, idx) => {
+      const q = getLocalizedField(item, 'q');
+      const a = getLocalizedField(item, 'a');
+      return `
+      <div class="faq-item ${idx === 0 ? 'open' : ''}">
+        <button type="button" class="faq-question" aria-expanded="${idx === 0 ? 'true' : 'false'}">
+          <span>${escapeHtml(q)}</span>
+          <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+        <div class="faq-answer">${escapeHtml(a)}</div>
+      </div>
+    `;
+    }).join('');
+  }
+
+  // ---------- Overlays & Form Toggles ----------
+  function openOverlay(targetId) {
+    document.getElementById('uiBackdrop').classList.add('open');
+    document.getElementById(targetId).classList.add('open');
+  }
+
+  function closeAllOverlays() {
+    document.getElementById('uiBackdrop').classList.remove('open');
+    document.getElementById('productModal').classList.remove('open');
+    document.getElementById('cartDrawer').classList.remove('open');
+  }
+
+  function toggleDeliveryFields() {
+    const method = document.querySelector('input[name="deliveryMethod"]:checked').value;
+    document.getElementById('pickupSlotGroup').classList.toggle('hidden', method !== 'pickup');
+    document.getElementById('shippingAddressGroup').classList.toggle('hidden', method !== 'shipping');
+    updateCartUI();
+  }
+
+  // ---------- Event Listeners ----------
+  function bindGlobalEvents() {
+    document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
+    document.getElementById('langToggleBtn').addEventListener('click', toggleLanguage);
+
+    const mobileBtn = document.getElementById('mobileMenuBtn');
+    const mobileNav = document.getElementById('mobileNav');
+    mobileBtn.addEventListener('click', () => mobileNav.classList.toggle('open'));
+    mobileNav.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => mobileNav.classList.remove('open'));
+    });
+
+    document.querySelectorAll('[data-category]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('[data-category]').forEach((t) => t.classList.remove('active'));
+        tab.classList.add('active');
+        state.activeCategory = tab.getAttribute('data-category');
+        renderCatalog();
+      });
+    });
+
+    document.getElementById('productSearchInput').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderCatalog();
+    });
+
+    document.getElementById('productGrid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-open-product]');
+      if (btn) {
+        openProductModal(btn.getAttribute('data-open-product'));
+      }
+    });
+
+    document.getElementById('openCartBtn').addEventListener('click', () => openOverlay('cartDrawer'));
+    document.getElementById('editCartFromSummaryBtn').addEventListener('click', () => openOverlay('cartDrawer'));
+    document.getElementById('closeCartBtn').addEventListener('click', closeAllOverlays);
+    document.getElementById('closeModalBtn').addEventListener('click', closeAllOverlays);
+    document.getElementById('uiBackdrop').addEventListener('click', closeAllOverlays);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeAllOverlays();
+    });
+
+    document.getElementById('proceedCheckoutBtn').addEventListener('click', () => {
+      closeAllOverlays();
+      document.getElementById('checkout').scrollIntoView({ behavior: 'smooth' });
+    });
+
+    document.getElementById('cartDrawerBody').addEventListener('click', (e) => {
+      const removeBtn = e.target.closest('[data-remove-cart]');
+      if (removeBtn) {
+        const idx = Number(removeBtn.getAttribute('data-remove-cart'));
+        state.cart.splice(idx, 1);
+        saveStorage(STORAGE_KEYS.CART, state.cart);
+        resetSlipVerification();
+        updateCartUI();
+        return;
+      }
+
+      const qtyBtn = e.target.closest('[data-cart-qty]');
+      if (qtyBtn) {
+        const idx = Number(qtyBtn.getAttribute('data-cart-qty'));
+        const delta = Number(qtyBtn.getAttribute('data-delta'));
+        if (!state.cart[idx]) return;
+        state.cart[idx].qty += delta;
+        if (state.cart[idx].qty <= 0) {
+          state.cart.splice(idx, 1);
+        }
+        saveStorage(STORAGE_KEYS.CART, state.cart);
+        resetSlipVerification();
+        updateCartUI();
+      }
+    });
+
+    document.querySelectorAll('input[name="deliveryMethod"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        resetSlipVerification();
+        toggleDeliveryFields();
+      });
+    });
+
+    document.getElementById('checkoutForm').addEventListener('submit', handleStep1Submit);
+    document.getElementById('backToStep1Btn').addEventListener('click', () => {
+      document.getElementById('paymentVerifyPanel').classList.add('hidden');
+      document.getElementById('checkoutForm').classList.remove('hidden');
+    });
+
+    document.getElementById('copyBankAccBtn').addEventListener('click', async () => {
+      const acc = BANK_ACCOUNT_INFO.accountNumber;
+      try {
+        await navigator.clipboard.writeText(acc);
+        showToast(state.lang === 'en' ? `Copied account number ${acc}` : `คัดลอกเลขที่บัญชี ${acc} แล้ว`);
+      } catch {
+        showToast(`${state.lang === 'en' ? 'Krungthai Bank Account' : 'เลขที่บัญชีธนาคารกรุงไทย'}: ${acc}`);
+      }
+    });
+
+    document.getElementById('slipFileInput').addEventListener('change', handleSlipFileChange);
+    ['transferAmountInput', 'transferDatetimeInput', 'transferRefInput'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', resetSlipVerification);
+    });
+
+    document.getElementById('runSlipCheckBtn').addEventListener('click', runBasicSlipVerification);
+    document.getElementById('slipVerifyForm').addEventListener('submit', handleFinalOrderConfirm);
+
+    document.getElementById('trackForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      handleTrackSearch(document.getElementById('trackQueryInput').value);
+    });
+
+    document.querySelectorAll('[data-sample-track]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const code = btn.getAttribute('data-sample-track');
+        document.getElementById('trackQueryInput').value = code;
+        handleTrackSearch(code);
+      });
+    });
+
+    document.getElementById('faqList').addEventListener('click', (e) => {
+      const qBtn = e.target.closest('.faq-question');
+      if (!qBtn) return;
+      const item = qBtn.closest('.faq-item');
+      const isOpen = item.classList.toggle('open');
+      qBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+  }
+
+  // ---------- Initialize App ----------
+  function init() {
+    applyTheme();
+    applyLanguage();
+    toggleDeliveryFields();
+    bindGlobalEvents();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

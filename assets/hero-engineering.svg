@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="640" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="55%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#5b0f27"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="maroonGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#991b1b"/>
+      <stop offset="100%" stop-color="#5c0a1e"/>
+    </linearGradient>
+    <linearGradient id="navyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e3a5f"/>
+      <stop offset="100%" stop-color="#0f1e36"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="300" rx="18" fill="url(#bgGrad)"/>
+
+  <!-- Blueprint Grid -->
+  <g stroke="#ffffff" stroke-opacity="0.06" stroke-width="1">
+    <path d="M0 50 H640 M0 100 H640 M0 150 H640 M0 200 H640 M0 250 H640"/>
+    <path d="M60 0 V300 M120 0 V300 M180 0 V300 M240 0 V300 M300 0 V300 M360 0 V300 M420 0 V300 M480 0 V300 M540 0 V300 M600 0 V300"/>
+  </g>
+
+  <!-- Decorative Engineering Gear Left -->
+  <g transform="translate(88, 224)" opacity="0.24">
+    <circle cx="0" cy="0" r="64" stroke="#fbbf24" stroke-width="14" stroke-dasharray="18 10"/>
+    <circle cx="0" cy="0" r="36" stroke="#fbbf24" stroke-width="5"/>
+  </g>
+
+  <!-- Decorative Engineering Gear Right -->
+  <g transform="translate(556, 74)" opacity="0.2">
+    <circle cx="0" cy="0" r="52" stroke="#fda4af" stroke-width="12" stroke-dasharray="15 9"/>
+    <circle cx="0" cy="0" r="28" stroke="#fda4af" stroke-width="4"/>
+  </g>
+
+  <!-- Technical Ruler & Compass Accent -->
+  <g transform="translate(36, 36)" opacity="0.85">
+    <rect x="0" y="0" width="110" height="22" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+    <path d="M12 0 V8 M24 0 V5 M36 0 V8 M48 0 V5 M60 0 V8 M72 0 V5 M84 0 V8 M96 0 V5" stroke="#fbbf24" stroke-width="1.5"/>
+  </g>
+
+  <!-- Centerpiece 1: Navy Workshop Shirt -->
+  <g transform="translate(86, 62)">
+    <rect x="-8" y="-8" width="166" height="196" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.14"/>
+    <path d="M44 20 L18 44 L36 62 L46 52 V166 H104 V52 L114 62 L132 44 L106 20 L88 30 C80 35 70 35 62 30 Z" fill="url(#navyGrad)" stroke="#93c5fd" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M62 30 L75 48 L88 30" stroke="#e2e8f0" stroke-width="2" fill="none"/>
+    <line x1="75" y1="48" x2="75" y2="166" stroke="#334155" stroke-width="2"/>
+    <rect x="83" y="64" width="18" height="22" rx="3" fill="#0f172a" stroke="#60a5fa" stroke-width="1.5"/>
+    <circle cx="92" cy="75" r="5" fill="url(#goldGrad)"/>
+  </g>
+
+  <!-- Centerpiece 2: Maroon Faculty Polo -->
+  <g transform="translate(248, 44)">
+    <rect x="-10" y="-10" width="176" height="214" rx="16" fill="#ffffff" fill-opacity="0.1" stroke="#fbbf24" stroke-opacity="0.45" stroke-width="1.5"/>
+    <path d="M46 22 L16 48 L34 68 L46 58 V176 H110 V58 L122 68 L140 48 L110 22 L92 32 C84 37 72 37 64 32 Z" fill="url(#maroonGrad)" stroke="#fde68a" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M64 32 L78 46 L92 32" fill="#450a1a" stroke="#fbbf24" stroke-width="2"/>
+    <line x1="78" y1="46" x2="78" y2="74" stroke="#fbbf24" stroke-width="2.5"/>
+    <circle cx="78" cy="54" r="2.2" fill="#ffffff"/>
+    <circle cx="78" cy="64" r="2.2" fill="#ffffff"/>
+    <rect x="92" y="62" width="16" height="7" rx="2" fill="#fbbf24"/>
+  </g>
+
+  <!-- Centerpiece 3: University Activity Polo & Accessories -->
+  <g transform="translate(422, 62)">
+    <rect x="-8" y="-8" width="166" height="196" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.14"/>
+    <path d="M44 22 L20 44 L36 60 L44 52 V154 H106 V52 L114 60 L130 44 L106 22 L88 31 C80 35 70 35 62 31 Z" fill="#facc15" stroke="#ffffff" stroke-width="2"/>
+    <!-- Navy Sleeves & Collar -->
+    <path d="M44 22 L20 44 L36 60 L44 52 Z" fill="#0f1e36"/>
+    <path d="M106 22 L130 44 L114 60 L106 52 Z" fill="#0f1e36"/>
+    <path d="M60 22 L75 38 L90 22 Z" fill="#0f1e36"/>
+    <!-- Tie & Buckle Badge Bottom Right -->
+    <g transform="translate(104, 126)">
+      <rect x="0" y="0" width="38" height="26" rx="5" fill="#e2e8f0" stroke="#0f172a" stroke-width="2"/>
+      <circle cx="19" cy="13" r="6" fill="#881337"/>
+      <circle cx="19" cy="13" r="2.5" fill="#fbbf24"/>
+    </g>
+  </g>
+</svg>

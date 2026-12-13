@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280" fill="none">
+  <defs>
+    <linearGradient id="silverMetalF" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="50%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
+    <linearGradient id="goldCrest" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="55%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <filter id="softShadowF" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#0f172a" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+
+  <rect width="400" height="280" fill="#ffffff"/>
+
+  <!-- 1. Belt Buckle (Top Left) -->
+  <g transform="translate(48, 36)" filter="url(#softShadowF)">
+    <rect x="0" y="0" width="106" height="70" rx="10" fill="url(#silverMetalF)" stroke="#334155" stroke-width="2.5"/>
+    <rect x="8" y="8" width="90" height="54" rx="6" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+    <circle cx="53" cy="35" r="18" fill="#0f172a" stroke="#f8fafc" stroke-width="2"/>
+    <circle cx="53" cy="35" r="12" stroke="#fbbf24" stroke-width="3" stroke-dasharray="5 3"/>
+    <circle cx="53" cy="35" r="4.5" fill="#991b1b"/>
+  </g>
+
+  <!-- 2. Chest Brooch Pin / เข็มติดหน้าอก (Top Right) -->
+  <g transform="translate(242, 34)" filter="url(#softShadowF)">
+    <circle cx="38" cy="38" r="32" fill="url(#goldCrest)" stroke="#78350f" stroke-width="2.5"/>
+    <circle cx="38" cy="38" r="24" fill="#881337" stroke="#fef3c7" stroke-width="1.5"/>
+    <circle cx="38" cy="38" r="13" stroke="#fde68a" stroke-width="3" stroke-dasharray="4 3"/>
+    <circle cx="38" cy="38" r="5" fill="#ffffff"/>
+  </g>
+
+  <!-- 3. Set of 4 Uniform Buttons / กระดุม (Bottom Left) -->
+  <g transform="translate(54, 158)" filter="url(#softShadowF)">
+    <g transform="translate(0, 0)">
+      <circle cx="18" cy="18" r="16" fill="url(#silverMetalF)" stroke="#334155" stroke-width="2"/>
+      <circle cx="18" cy="18" r="9" fill="#0f172a"/>
+      <circle cx="18" cy="18" r="4" fill="#fbbf24"/>
+    </g>
+    <g transform="translate(48, 0)">
+      <circle cx="18" cy="18" r="16" fill="url(#silverMetalF)" stroke="#334155" stroke-width="2"/>
+      <circle cx="18" cy="18" r="9" fill="#0f172a"/>
+      <circle cx="18" cy="18" r="4" fill="#fbbf24"/>
+    </g>
+    <g transform="translate(0, 44)">
+      <circle cx="18" cy="18" r="16" fill="url(#silverMetalF)" stroke="#334155" stroke-width="2"/>
+      <circle cx="18" cy="18" r="9" fill="#0f172a"/>
+      <circle cx="18" cy="18" r="4" fill="#fbbf24"/>
+    </g>
+    <g transform="translate(48, 44)">
+      <circle cx="18" cy="18" r="16" fill="url(#silverMetalF)" stroke="#334155" stroke-width="2"/>
+      <circle cx="18" cy="18" r="9" fill="#0f172a"/>
+      <circle cx="18" cy="18" r="4" fill="#fbbf24"/>
+    </g>
+  </g>
+
+  <!-- 4. Collar Dangling Pins / ตุ้งติ้ง (Bottom Right) -->
+  <g transform="translate(242, 162)" filter="url(#softShadowF)">
+    <g transform="translate(10, 0)">
+      <circle cx="14" cy="10" r="8" fill="url(#silverMetalF)" stroke="#334155" stroke-width="2"/>
+      <line x1="14" y1="18" x2="14" y2="30" stroke="#475569" stroke-width="2"/>
+      <path d="M14 30 L24 46 L14 62 L4 46 Z" fill="url(#silverMetalF)" stroke="#334155" stroke-width="2"/>
+      <circle cx="14" cy="46" r="4" fill="#881337"/>
+    </g>
+    <g transform="translate(48, 0)">
+      <circle cx="14" cy="10" r="8" fill="url(#silverMetalF)" stroke="#334155" stroke-width="2"/>
+      <line x1="14" y1="18" x2="14" y2="30" stroke="#475569" stroke-width="2"/>
+      <path d="M14 30 L24 46 L14 62 L4 46 Z" fill="url(#silverMetalF)" stroke="#334155" stroke-width="2"/>
+      <circle cx="14" cy="46" r="4" fill="#881337"/>
+    </g>
+  </g>
+
+  <g fill="#475569" font-family="sans-serif" font-size="11" font-weight="600" text-anchor="middle">
+    <text x="101" y="124">หัวเข็มขัด</text>
+    <text x="280" y="124">เข็มติดหน้าอก</text>
+    <text x="96" y="262">กระดุม (4 เม็ด)</text>
+    <text x="282" y="252">ตุ้งติ้ง</text>
+  </g>
+</svg>

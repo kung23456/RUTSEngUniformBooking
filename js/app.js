@@ -18,8 +18,8 @@
   const MAX_SLIP_BYTES = 5 * 1024 * 1024;
 
   const PICKUP_NOTICE = {
-    th: 'คณะจะได้แจ้งให้ทราบเมื่อสินค้าพร้อมสำหรับส่งมอบ (อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์)',
-    en: 'The Faculty will notify you once items are ready for handover (Sriwitsawawittaya Bldg, 3F)'
+    th: 'คณะจะได้แจ้งให้ทราบเมื่อสินค้าพร้อมสำหรับส่งมอบ (อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา)',
+    en: 'The Faculty will notify you once items are ready for handover (Sriwitsawawittaya Bldg, 3F, Faculty of Engineering, RUTS, Mueang, Songkhla)'
   };
 
   function detectInitialTheme() {
@@ -1302,7 +1302,7 @@
       <div class="receipt-header">
         <div>
           <span class="badge badge-success" style="margin-bottom:6px;">${isEn ? 'Payment & Preliminary Slip Verified' : 'ชำระเงินและตรวจสอบสลิปเบื้องต้นเรียบร้อย'}</span>${syncBadge}
-          <h3 style="font-size:1.2rem;color:var(--secondary);">${isEn ? 'Official Student Apparel & Gear Order Slip • Faculty of Engineering' : 'ใบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์'}</h3>
+          <h3 style="font-size:1.2rem;color:var(--secondary);">${isEn ? 'Official Student Apparel & Gear Order Slip • Faculty of Engineering, RUTS (Mueang, Songkhla)' : 'ใบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา'}</h3>
           <span style="font-size:0.84rem;color:var(--text-muted);">${isEn ? 'Order Date' : 'วันที่ทำรายการ'}: ${escapeHtml(order.createdAt)}</span>
         </div>
         <div style="text-align:right;">

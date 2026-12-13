@@ -12,7 +12,7 @@
       headerTitle: 'ผู้ช่วยตอบคำถาม RUTS ENG Uniform',
       headerSub: 'Offline • ข้อมูลภายในเว็บไซต์นี้เท่านั้น',
       welcome:
-        'สวัสดีครับ! ผมเป็นผู้ช่วยถาม–ตอบแบบออฟไลน์สำหรับระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์ ถามเรื่องราคา ไซส์เสื้อ ชุดอุปกรณ์ หลักสูตรสาขาวิชา บัญชีโอนเงิน การแนบสลิป หรือพิมพ์รหัสใบจองเพื่อเช็กสถานะได้เลยครับ',
+        'สวัสดีครับ! ผมเป็นผู้ช่วยถาม–ตอบแบบออฟไลน์สำหรับระบบสั่งจองเสื้อและอุปกรณ์สำหรับนักศึกษา คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา ถามเรื่องราคา ไซส์เสื้อ ชุดอุปกรณ์ หลักสูตรสาขาวิชา บัญชีโอนเงิน การคัดกรองสลิป หรือพิมพ์รหัสใบจองเพื่อเช็กสถานะได้เลยครับ',
       placeholder: 'พิมพ์คำถามเกี่ยวกับการสั่งจองในเว็บนี้...',
       sendBtn: 'ส่ง',
       clearTitle: 'ล้างประวัติแชท',
@@ -35,7 +35,7 @@
       headerTitle: 'RUTS ENG Uniform Assistant',
       headerSub: 'Offline • Website Info Only',
       welcome:
-        'Hello! I am the offline Q&A assistant for the Faculty of Engineering Student Apparel & Gear Pre-order website. Ask me about item prices, real shirt sizes, Male/Female kits, the 14 engineering curricula, Krungthai Bank transfer details, slip verification, or enter a Booking ID to check status.',
+        'Hello! I am the offline Q&A assistant for the Student Pre-order website of the Faculty of Engineering, RUTS, Mueang District, Songkhla. Ask me about item prices, real shirt sizes, Male/Female kits, the 14 engineering curricula, Krungthai Bank transfer details, slip screening, or enter a Booking ID to check status.',
       placeholder: 'Ask a question about this website...',
       sendBtn: 'Send',
       clearTitle: 'Clear chat history',
@@ -347,7 +347,7 @@
       id: 'contact',
       keywords: [
         'ติดต่อ', 'สำนักงานคณบดี', 'ศรีวิศววิทยา', 'ชั้น 3', 'ผู้ดูแล', 'หัวหน้าสำนักงาน',
-        'qr', 'คิวอาร์', 'contact', 'dean', 'admin', 'office', 'building', 'floor'
+        'สงขลา', 'อำเภอเมือง', 'มทร', 'qr', 'คิวอาร์', 'contact', 'dean', 'admin', 'office', 'building', 'floor', 'songkhla', 'mueang'
       ],
       handler: buildContactAdminReply
     },

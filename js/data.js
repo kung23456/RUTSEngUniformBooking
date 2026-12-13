@@ -15,8 +15,8 @@ const GOOGLE_SHEET_CONFIG = {
 const ADMIN_CONFIG = {
   roleTitleTh: 'หัวหน้าสำนักงานคณบดีคณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย',
   roleTitleEn: 'Head of the Office of the Dean, Faculty of Engineering, RUTS',
-  officeLocationTh: 'สำนักงานคณบดีคณะวิศวกรรมศาสตร์ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย',
-  officeLocationEn: 'Office of the Dean, Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering, RUTS',
+  officeLocationTh: 'สำนักงานคณบดีคณะวิศวกรรมศาสตร์ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา',
+  officeLocationEn: 'Office of the Dean, Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering, RUTS, Mueang District, Songkhla',
   passwordSha256: 'cc27149d8699e746db0fc513b715d9df73e717fb35306b43c0eb2baea85547ef'
 };
 
@@ -287,8 +287,8 @@ const FAQ_DATA = [
   {
     qTh: 'หลังยืนยันการโอนเงินและได้รับใบสั่งจองแล้ว จะรับสินค้าได้อย่างไร?',
     qEn: 'How do I receive my items after payment confirmation and order slip issuance?',
-    aTh: 'แจ้งนำรหัสสั่งจอง (เช่น ENG-2570-XXXX) หรือแคปรูปใบสั่งจองจากระบบ มารับสินค้าที่ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ ตามกำหนดการ (คณะจะได้แจ้งให้ทราบเมื่อสินค้าพร้อมสำหรับส่งมอบ) หรือตรวจสอบสถานะการจัดเตรียมได้ในเมนู "ติดตามสถานะ"',
-    aEn: 'Present your Booking ID (e.g., ENG-2570-XXXX) or a screenshot of your order slip from the system to pick up your items at Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering (the Faculty will notify you when items are ready for handover), or check preparation status in the "Track Order" menu.'
+    aTh: 'แจ้งนำรหัสสั่งจอง (เช่น ENG-2570-XXXX) หรือแคปรูปใบสั่งจองจากระบบ มารับสินค้าที่ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา ตามกำหนดการ (คณะจะได้แจ้งให้ทราบเมื่อสินค้าพร้อมสำหรับส่งมอบ) หรือตรวจสอบสถานะการจัดเตรียมได้ในเมนู "ติดตามสถานะ"',
+    aEn: 'Present your Booking ID (e.g., ENG-2570-XXXX) or a screenshot of your order slip from the system to pick up your items at Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering, RUTS, Mueang District, Songkhla (the Faculty will notify you when items are ready for handover), or check preparation status in the "Track Order" menu.'
   }
 ];
 

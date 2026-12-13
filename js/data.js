@@ -8,7 +8,8 @@ const WEBSITE_URL = 'https://kung23456.github.io/RUTSEngUniformBooking/';
 const GOOGLE_SHEET_CONFIG = {
   spreadsheetId: '1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw',
   spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw/edit',
-  defaultAppsScriptUrl: ''
+  defaultAppsScriptUrl:
+    'https://script.google.com/a/macros/rmutsv.ac.th/s/AKfycbzvwT1gsFCercj_26FUZUMMRwCfb-o7cI3u1_QBeZs4-SP3xWXE-4K6kaKhrWT5726S/exec'
 };
 
 const ADMIN_CONFIG = {

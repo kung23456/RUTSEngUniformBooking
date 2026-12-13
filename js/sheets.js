@@ -34,7 +34,7 @@
 
   function isConfigured() {
     const url = getAppsScriptUrl();
-    return /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(url);
+    return /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+\/|macros\/)s\/.+\/exec(?:\?.*)?$/i.test(url);
   }
 
   async function requestWithTimeout(url, options = {}) {

@@ -1895,8 +1895,8 @@
       if (!window.EngSheetsSync.isConfigured()) {
         showToast(
           state.lang === 'en'
-            ? 'Please enter a valid https://script.google.com/macros/s/.../exec URL'
-            : 'กรุณาระบุลิงก์ Web App URL ที่ขึ้นต้นด้วย https://script.google.com/macros/s/...'
+            ? 'Please enter a valid Google Apps Script Web App URL (.../exec)'
+            : 'กรุณาระบุลิงก์ Web App URL ของ Google Apps Script ให้ถูกต้อง (.../exec)'
         );
         return;
       }

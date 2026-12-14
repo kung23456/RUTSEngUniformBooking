@@ -883,6 +883,13 @@
         <span style="font-weight:600;">${state.lang === 'en' ? `Net Transfer Amount (Subtotal ${formatBaht(subtotal)})` : `ยอดเงินสุทธิที่ต้องโอน (รวมค่าสินค้า ${formatBaht(subtotal)})`}</span>
         <strong style="font-size:1.2rem;color:var(--primary);">${formatBaht(grandTotal)}</strong>
       </div>
+      <div style="margin-top:10px;padding:8px 10px;border-radius:6px;background:var(--warning-bg);color:#78350f;font-size:0.82rem;font-weight:600;">
+        ⚠️ ${
+          state.lang === 'en'
+            ? 'Notice: Once your pre-order is confirmed, shirt sizes cannot be changed and payments are non-refundable.'
+            : 'เมื่อสั่งจองแล้วไม่สามารถเปลี่ยนแปลงไซต์เสื้อหรือคืนเงินได้คะ'
+        }
+      </div>
     `;
 
     document.getElementById('transferExactAmount').textContent = formatBaht(grandTotal);
@@ -997,24 +1004,22 @@
         // Fallback if canvas tainted
       }
 
-      let qrStatus = 'unsupported';
-      let qrPayloads = [];
-      if ('BarcodeDetector' in window) {
+      let qrScan = { status: 'none_detected', payloads: [], botQr: null };
+      if (window.EngSlipVerifier && typeof window.EngSlipVerifier.scanSlipQr === 'function') {
+        qrScan = await window.EngSlipVerifier.scanSlipQr(img);
+      } else if ('BarcodeDetector' in window) {
         try {
           const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
           const detected = await detector.detect(img);
-          qrPayloads = detected.map((d) => String(d.rawValue || '').trim()).filter(Boolean);
+          const qrPayloads = detected.map((d) => String(d.rawValue || '').trim()).filter(Boolean);
           if (qrPayloads.length > 0) {
             const hasUrlQr = qrPayloads.some((v) => /^https?:\/\//i.test(v));
-            const hasBankMiniQr = qrPayloads.some(
-              (v) => !/^https?:\/\//i.test(v) && (v.startsWith('00') || v.length >= 22)
-            );
-            qrStatus = hasUrlQr && !hasBankMiniQr ? 'invalid_url_qr' : hasBankMiniQr ? 'bank_qr_detected' : 'other_qr';
-          } else {
-            qrStatus = 'none_detected';
+            const hasBankMiniQr = qrPayloads.some((v) => !/^https?:\/\//i.test(v) && (v.startsWith('00') || v.length >= 22));
+            qrScan.payloads = qrPayloads;
+            qrScan.status = hasUrlQr && !hasBankMiniQr ? 'invalid_url_qr' : hasBankMiniQr ? 'bank_qr_detected' : 'non_bank_qr';
           }
         } catch {
-          qrStatus = 'unsupported';
+          qrScan.status = 'none_detected';
         }
       }
 
@@ -1023,12 +1028,12 @@
       const layoutOk = lightBgRatio >= 0.25 && darkTextRatio >= 0.01 && darkTextRatio <= 0.68 && edgeDensity >= 0.02;
 
       let score = 0;
-      if (dimsOk && file.size >= MIN_SLIP_BYTES) score += 20;
-      if (aspectRatio >= 1.1 && aspectRatio <= 3.0) score += 20;
-      else if (ratioOk) score += 10;
+      if (dimsOk && file.size >= MIN_SLIP_BYTES) score += 15;
+      if (aspectRatio >= 1.1 && aspectRatio <= 3.0) score += 15;
+      else if (ratioOk) score += 8;
       if (lightBgRatio >= 0.28) score += 20;
-      if (layoutOk) score += 25;
-      if (qrStatus === 'bank_qr_detected') score += 15;
+      if (layoutOk) score += 20;
+      if (qrScan.status === 'bank_qr_detected') score += 30;
 
       return {
         dimsOk,
@@ -1038,10 +1043,11 @@
         lightBgRatio,
         darkTextRatio,
         edgeDensity,
-        qrStatus,
-        qrPayloads,
+        qrStatus: qrScan.status,
+        qrPayloads: qrScan.payloads,
+        botQr: qrScan.botQr,
         score,
-        visualPass: dimsOk && ratioOk && layoutOk && qrStatus !== 'invalid_url_qr' && score >= 65
+        visualPass: dimsOk && ratioOk && layoutOk && qrScan.status === 'bank_qr_detected' && score >= 65
       };
     };
 
@@ -1076,18 +1082,30 @@
           height: img.naturalHeight,
           hash: fileHash,
           forensics,
-          dataUrl: compressedUrl
+          dataUrl: compressedUrl,
+          imgEl: img
         };
 
         const isEn = state.lang === 'en';
         const scoreBadge = forensics.visualPass
           ? `<span class="badge badge-success">${isEn ? `Slip Score ${forensics.score}/100` : `คะแนนคัดกรองสลิป ${forensics.score}/100`}</span>`
-          : `<span class="badge badge-accent" style="background:var(--danger-bg);color:var(--danger);">${isEn ? `Low Slip Confidence (${forensics.score}/100)` : `ภาพไม่เข้าเกณฑ์สลิป (${forensics.score}/100)`}</span>`;
+          : `<span class="badge badge-accent" style="background:var(--danger-bg);color:var(--danger);">${isEn ? `Low Slip Confidence (${forensics.score}/100)` : `ไม่ผ่านเกณฑ์สลิปเบื้องต้น (${forensics.score}/100)`}</span>`;
+
+        const qrBadge =
+          forensics.qrStatus === 'bank_qr_detected'
+            ? `<span class="badge badge-success" style="margin-left:4px;">${escapeHtml(
+                forensics.botQr?.sendingBankName || (isEn ? 'BOT Bank QR' : 'BOT Mini-QR ธนาคาร')
+              )}</span>`
+            : `<span class="badge" style="margin-left:4px;background:var(--danger-bg);color:var(--danger);">${
+                forensics.qrStatus === 'invalid_url_qr'
+                  ? isEn ? 'Invalid URL QR' : 'QR ลิงก์เว็บ (ไม่ใช่สลิป)'
+                  : isEn ? 'No Bank Mini-QR' : 'ไม่พบ Mini-QR สลิปธนาคาร'
+              }</span>`;
 
         previewBox.innerHTML = `
           <img src="${compressedUrl}" alt="Slip Preview" />
           <div>
-            <div>${isEn ? 'Uploaded slip' : 'อัปโหลดสลิปแล้ว'}: <strong>${escapeHtml(file.name)}</strong> ${scoreBadge}</div>
+            <div>${isEn ? 'Uploaded slip' : 'อัปโหลดสลิปแล้ว'}: <strong>${escapeHtml(file.name)}</strong> ${scoreBadge} ${qrBadge}</div>
             <div style="font-size:0.76rem;">${img.naturalWidth}×${img.naturalHeight} px • ${(file.size / 1024).toFixed(1)} KB</div>
           </div>
         `;
@@ -1132,18 +1150,23 @@
 
     const meta = state.slipFileMeta;
     const f = meta?.forensics;
+    const qrTransRef = f?.botQr?.transRef || '';
 
-    // Duplicate check (local + Google Sheet)
+    // Duplicate check (both file SHA-256 hash AND BOT QR transaction reference, local + Google Sheet)
     let isDuplicateSlip = false;
     let duplicateOrderId = null;
-    if (meta?.hash) {
-      const localDup = state.orders.find((o) => o.slipHash && o.slipHash === meta.hash);
+    if (meta?.hash || qrTransRef) {
+      const localDup = state.orders.find((o) => {
+        const hashDup = meta?.hash && o.slipHash && o.slipHash === meta.hash;
+        const refDup = qrTransRef && o.qrTransRef && o.qrTransRef.toUpperCase() === qrTransRef.toUpperCase();
+        return hashDup || refDup;
+      });
       if (localDup) {
         isDuplicateSlip = true;
         duplicateOrderId = localDup.orderId;
       } else if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
         try {
-          const dupRes = await window.EngSheetsSync.checkSlipHash(meta.hash);
+          const dupRes = await window.EngSheetsSync.checkSlipHash(meta?.hash || '', qrTransRef);
           if (dupRes && dupRes.ok && dupRes.duplicate) {
             isDuplicateSlip = true;
             duplicateOrderId = dupRes.existingOrderId;
@@ -1154,28 +1177,47 @@
       }
     }
 
+    // Run detailed OCR inspection on attached slip image (reads transfer amount, recipient, and receipt cues)
+    let ocrRes = { ok: false, error: 'Skipped' };
+    if (meta?.imgEl && window.EngSlipVerifier && typeof window.EngSlipVerifier.runSlipOcr === 'function') {
+      checkBtn.textContent = isEn ? 'Reading slip text (OCR)...' : 'กำลังอ่านข้อความบนสลิป (OCR)...';
+      ocrRes = await window.EngSlipVerifier.runSlipOcr(meta.imgEl, grandTotal, refVal, (stage) => {
+        if (stage === 'loading') {
+          checkBtn.textContent = isEn ? 'Loading OCR engine...' : 'กำลังเตรียมตัวอ่านสลิป OCR...';
+        } else if (stage === 'recognizing') {
+          checkBtn.textContent = isEn ? 'Scanning slip text...' : 'กำลังอ่านยอดและชื่อผู้รับบนสลิป...';
+        }
+      });
+    }
+    state.slipLastOcrOk = Boolean(ocrRes.ok);
+
     checkBtn.disabled = false;
     checkBtn.textContent = prevCheckLabel;
 
     const parsedTime = datetimeVal ? Date.parse(datetimeVal) : NaN;
     const timeValid = Boolean(datetimeVal && !Number.isNaN(parsedTime) && parsedTime <= Date.now() + 10 * 60 * 1000);
 
+    const cleanInputRef = refVal.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const cleanQrRef = qrTransRef.toUpperCase().replace(/[^A-Z0-9]/g, '');
     const refMatchedQr =
-      Boolean(f?.qrPayloads?.length && refVal.length >= 4) &&
-      f.qrPayloads.some((p) => p.toUpperCase().includes(refVal.toUpperCase()));
+      Boolean(cleanQrRef && cleanInputRef.length >= 4) &&
+      (cleanQrRef.includes(cleanInputRef) || cleanInputRef.includes(cleanQrRef));
+    const refMatchedAny =
+      cleanInputRef.length >= 4 &&
+      (refMatchedQr || Boolean(ocrRes.ok && ocrRes.ocrMatchesRef) || (!qrTransRef && !ocrRes.ok));
 
-    const qrCheckOk = !f || f.qrStatus !== 'invalid_url_qr';
-    let qrMsgPass = isEn
-      ? 'Visual layout check passed (QR auto-scan unavailable or cropped; staff will verify final bank receipt)'
-      : 'ผ่านการวิเคราะห์โครงสร้างภาพสลิป (หากสลิปไม่มี/ถูกตัดส่วน QR เจ้าหน้าที่จะตรวจยอดรับจริงอีกครั้ง)';
-    if (f?.qrStatus === 'bank_qr_detected') {
-      qrMsgPass = refMatchedQr
-        ? isEn
-          ? `Bank slip verification QR detected & matches reference (${escapeHtml(refVal)})`
-          : `ตรวจพบ QR ยืนยันสลิปธนาคารจริง และเลขที่อ้างอิงตรงกัน (${escapeHtml(refVal)})`
-        : isEn
-          ? 'Bank slip verification QR code detected on image'
-          : 'ตรวจพบ QR Code สำหรับตรวจสอบสลิปธนาคารบนภาพ';
+    const qrValid = Boolean(f && f.qrStatus === 'bank_qr_detected' && f.botQr);
+    let qrFailMsg = isEn
+      ? 'No official Thai Bank Mini-QR detected on image! Please attach an original uncropped mobile banking e-slip.'
+      : 'ไม่พบ Mini-QR มาตรฐานธนาคาร (BOT e-Slip) บนภาพ! กรุณาแนบสลิปโอนเงินฉบับเต็มจากแอปธนาคาร';
+    if (f?.qrStatus === 'invalid_url_qr') {
+      qrFailMsg = isEn
+        ? 'Detected QR code is a website URL (http/https), NOT a bank transfer slip QR.'
+        : 'ตรวจพบ QR Code ที่เป็นลิงก์เว็บไซต์ (http/https) ไม่ใช่สลิปโอนเงินธนาคาร';
+    } else if (f?.qrStatus === 'non_bank_qr') {
+      qrFailMsg = isEn
+        ? 'Detected QR code is not a valid Bank of Thailand (BOT) e-Slip Mini-QR.'
+        : 'QR Code บนภาพไม่ตรงตามมาตรฐานสลิปธนาคารแห่งประเทศไทย (BOT e-Slip)';
     }
 
     const checks = [
@@ -1202,36 +1244,52 @@
         ok: Boolean(f && f.layoutOk && f.score >= 65),
         passMsg: f
           ? isEn
-            ? `Slip visual forensics passed (Score ${f.score}/100: light card background & sharp text edges)`
-            : `ผ่านการคัดกรองโครงสร้างภาพสลิปเบื้องต้น (คะแนน ${f.score}/100: พื้นหลังสลิปและความคมชัดตัวอักษร)`
+            ? `Slip visual forensics passed (Score ${f.score}/100)`
+            : `ผ่านการคัดกรองโครงสร้างภาพสลิป (คะแนน ${f.score}/100)`
           : '',
         failMsg: isEn
-          ? `Image failed slip visual screening (Score ${f ? f.score : 0}/100). Avoid blank, dark, or non-slip photos.`
-          : `ภาพไม่ผ่านการคัดกรองสลิปเบื้องต้น (คะแนน ${f ? f.score : 0}/100) โปรดแนบภาพสลิปโอนเงินจริงที่ไม่มืดหรือว่างเปล่า`
+          ? `Image failed slip visual screening (Score ${f ? f.score : 0}/100).`
+          : `ภาพไม่ผ่านเกณฑ์โครงสร้างสลิป (คะแนน ${f ? f.score : 0}/100)`
       },
       {
-        ok: Boolean(meta && qrCheckOk),
-        passMsg: qrMsgPass,
-        failMsg: isEn
-          ? 'Detected QR code is a general website URL (http/https), not a bank transfer slip QR.'
-          : 'ตรวจพบ QR Code ที่เป็นลิงก์เว็บไซต์ทั่วไป (http/https) ไม่ใช่ QR ยืนยันสลิปธนาคาร'
+        ok: Boolean(meta && qrValid),
+        passMsg: f?.botQr
+          ? isEn
+            ? `Verified BOT Bank Mini-QR: ${escapeHtml(f.botQr.sendingBankName)} • Ref ${escapeHtml(f.botQr.transRef.slice(-8))}`
+            : `ตรวจพบ BOT Mini-QR สลิปธนาคารจริง: ${escapeHtml(f.botQr.sendingBankName)} (รหัสอ้างอิงลงท้าย ${escapeHtml(f.botQr.transRef.slice(-8))})`
+          : '',
+        failMsg: qrFailMsg
       },
       {
         ok: Boolean(meta && !isDuplicateSlip),
-        passMsg: isEn ? 'Slip file is unique (no duplicate submission found)' : 'ไม่พบการใช้ไฟล์สลิปซ้ำในระบบ',
+        passMsg: isEn ? 'Slip file & QR transaction reference are unique' : 'ไม่พบการใช้ไฟล์สลิปหรือรหัสธุรกรรม QR ซ้ำในระบบ',
         failMsg: isDuplicateSlip
           ? isEn
-            ? `Duplicate slip detected! This file was already used in order ${escapeHtml(duplicateOrderId || '')}.`
-            : `ตรวจพบสลิปซ้ำ! ไฟล์สลิปนี้ถูกใช้ไปแล้วในใบจอง ${escapeHtml(duplicateOrderId || '')}`
+            ? `Duplicate slip detected! Already used in order ${escapeHtml(duplicateOrderId || '')}.`
+            : `ตรวจพบสลิปซ้ำ! สลิปหรือรายการโอนนี้ถูกใช้ไปแล้วในใบจอง ${escapeHtml(duplicateOrderId || '')}`
           : isEn
             ? 'Slip file required for duplicate check'
             : 'กรุณาแนบไฟล์สลิปเพื่อตรวจสอบความซ้ำซ้อน'
       },
       {
+        ok: Boolean(meta && cleanInputRef.length >= 4 && refMatchedAny),
+        passMsg: isEn
+          ? `Slip reference verified (${escapeHtml(refVal)})`
+          : `เลขที่อ้างอิงสลิปสอดคล้องกับหลักฐาน (${escapeHtml(refVal)})`,
+        failMsg:
+          cleanInputRef.length < 4
+            ? isEn
+              ? 'Please enter at least 4 characters for the slip reference'
+              : 'กรุณาระบุเลขที่อ้างอิงสลิปอย่างน้อย 4 ตัวอักษร'
+            : isEn
+              ? `Entered reference "${escapeHtml(refVal)}" does not match the slip QR/text reference!`
+              : `เลขที่อ้างอิงที่กรอก "${escapeHtml(refVal)}" ไม่ตรงกับรหัสอ้างอิงบน QR/ข้อความของสลิป!`
+      },
+      {
         ok: Number.isFinite(amountVal) && amountVal === grandTotal,
         passMsg: isEn
-          ? `Transfer amount matches net total (${formatBaht(grandTotal)})`
-          : `ยอดเงินที่โอนตรงกับยอดสุทธิ (${formatBaht(grandTotal)})`,
+          ? `Entered amount matches net total (${formatBaht(grandTotal)})`
+          : `ยอดเงินที่ระบุตรงกับยอดสุทธิ (${formatBaht(grandTotal)})`,
         failMsg: isEn
           ? `Entered amount (${Number.isFinite(amountVal) && amountVal > 0 ? formatBaht(amountVal) : '0 THB'}) does not match required total (${formatBaht(grandTotal)})`
           : `ยอดเงินที่ระบุ (${Number.isFinite(amountVal) && amountVal > 0 ? formatBaht(amountVal) : '0 บาท'}) ไม่ตรงกับยอดที่ต้องชำระ (${formatBaht(grandTotal)})`
@@ -1249,17 +1307,40 @@
             : isEn
               ? 'Please enter the transfer date & time from your slip'
               : 'กรุณาระบุวัน–เวลาที่โอนเงินตามสลิป'
-      },
-      {
-        ok: refVal.length >= 4,
-        passMsg: isEn
-          ? `Slip reference number provided (${escapeHtml(refVal)})`
-          : `ระบุเลขที่อ้างอิงสลิปเรียบร้อย (${escapeHtml(refVal)})`,
-        failMsg: isEn
-          ? 'Please enter at least 4 characters for the slip reference'
-          : 'กรุณาระบุเลขที่อ้างอิงสลิปอย่างน้อย 4 ตัวอักษร'
       }
     ];
+
+    if (ocrRes.ok) {
+      checks.push(
+        {
+          ok: ocrRes.looksLikeSlipText,
+          passMsg: isEn
+            ? `OCR confirmed bank transfer slip text (${ocrRes.matchedKeywords.slice(0, 4).join(', ')})`
+            : `OCR ตรวจพบข้อความหลักฐานการโอนเงินจริง (${ocrRes.matchedKeywords.slice(0, 4).join(', ')})`,
+          failMsg: isEn
+            ? 'OCR could not recognize standard bank transfer receipt text on this image!'
+            : 'OCR ไม่พบข้อความใบเสร็จโอนเงินบนภาพนี้ โปรดตรวจสอบว่าแนบสลิปโอนเงินจริง'
+        },
+        {
+          ok: ocrRes.amountMatchesSlip,
+          passMsg: isEn
+            ? `OCR verified exact amount ${formatBaht(grandTotal)} printed on slip`
+            : `OCR ตรวจพบยอดเงิน ${formatBaht(grandTotal)} ตรงตามภาพสลิป`,
+          failMsg: isEn
+            ? `Amount printed on slip (${ocrRes.parsedAmounts.length ? ocrRes.parsedAmounts.join(', ') : 'not found'}) does NOT match ${formatBaht(grandTotal)}!`
+            : `ยอดเงินที่อ่านได้จากภาพสลิป (${ocrRes.parsedAmounts.length ? ocrRes.parsedAmounts.join(', ') + ' บาท' : 'ไม่พบยอดเงินชัดเจน'}) ไม่ตรงกับยอดที่ต้องชำระ ${formatBaht(grandTotal)}!`
+        },
+        {
+          ok: ocrRes.recipientMatched,
+          passMsg: isEn
+            ? 'OCR confirmed designated Krungthai recipient account on slip'
+            : 'OCR ยืนยันบัญชีผู้รับปลายทาง (กรุงไทย ...509-0 / คณะฯ) บนสลิปถูกต้อง',
+          failMsg: isEn
+            ? 'Recipient account/name on slip does NOT match the Faculty Krungthai Bank account (663-4-67509-0)!'
+            : 'บัญชีหรือชื่อผู้รับปลายทางบนสลิปไม่ตรงกับบัญชีรับโอนของคณะ (663-4-67509-0 / นายเสรี-น.ส.สิริภรณ์-น.ส.ปานรดา)!'
+        }
+      );
+    }
 
     const allOk = checks.every((c) => c.ok);
     state.slipVerified = allOk;
@@ -1347,6 +1428,9 @@
       slipFileName: state.slipFileMeta.name,
       slipDataUrl: state.slipFileMeta.dataUrl,
       slipHash: state.slipFileMeta.hash || '',
+      qrTransRef: state.slipFileMeta.forensics?.botQr?.transRef || '',
+      sendingBank: state.slipFileMeta.forensics?.botQr?.sendingBankName || '',
+      ocrVerified: Boolean(state.slipLastOcrOk),
       slipScore: state.slipFileMeta.forensics?.score || 0,
       statusStep: 2,
       pickedUp: false,

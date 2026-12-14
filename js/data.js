@@ -309,6 +309,12 @@ const FAQ_DATA = [
     qEn: 'How do I receive my items after payment confirmation and order slip issuance?',
     aTh: 'แจ้งนำรหัสสั่งจอง (เช่น ENG-2570-XXXX) หรือแคปรูปใบสั่งจองจากระบบ มารับสินค้าที่ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา ตามกำหนดการ (คณะจะได้แจ้งให้ทราบเมื่อสินค้าพร้อมสำหรับส่งมอบ) หรือตรวจสอบสถานะการจัดเตรียมได้ในเมนู "ติดตามสถานะ"',
     aEn: 'Present your Booking ID (e.g., ENG-2570-XXXX) or a screenshot of your order slip from the system to pick up your items at Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering, RUTS, Mueang District, Songkhla (the Faculty will notify you when items are ready for handover), or check preparation status in the "Track Order" menu.'
+  },
+  {
+    qTh: 'ฝากเพื่อนรับของได้หรือไม่?',
+    qEn: 'Can a friend pick up my order on my behalf?',
+    aTh: 'ได้คะ แต่ต้องแสดงหลักฐานการจองด้วยนะค่ะ',
+    aEn: 'Yes, a friend can pick up your order for you, provided they show your booking confirmation / order slip evidence.'
   }
 ];
 

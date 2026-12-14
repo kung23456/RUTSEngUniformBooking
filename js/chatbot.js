@@ -295,8 +295,24 @@
     ];
   }
 
+  function buildProxyPickupReply(isEn) {
+    return isEn
+      ? [
+          'Yes, a friend can pick up your order on your behalf, provided they present your booking confirmation / order slip evidence (Booking ID such as ENG-2570-XXXX or screenshot) at Sriwitsawawittaya Building, 3rd Floor.'
+        ]
+      : [
+          'ได้คะ แต่ต้องแสดงหลักฐานการจองด้วยนะค่ะ',
+          '• ให้เพื่อนนำรหัสสั่งจอง (เช่น ENG-2570-XXXX) หรือแคปรูปใบสั่งจองจากระบบมาแสดงที่ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ เพื่อทำการเบิกสินค้าครับ'
+        ];
+  }
+
   // ---------- Intent Matching Engine ----------
   const INTENT_RULES = [
+    {
+      id: 'proxyPickup',
+      keywords: ['ฝากเพื่อน', 'รับแทน', 'มารับแทน', 'เพื่อนรับ', 'รับของแทน', 'friend pickup', 'someone else', 'behalf'],
+      handler: buildProxyPickupReply
+    },
     {
       id: 'workshop',
       keywords: ['เสื้อช็อป', 'เสื้อชอป', 'ช็อป', 'ชอป', 'workshop'],

@@ -1,0 +1,304 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="3D Cartoon RUTS Engineering Students Wearing Navy Workshop Shirt, Red Faculty Polo, and Yellow University Polo">
+  <defs>
+    <!-- Soft 3D Studio Backdrop -->
+    <linearGradient id="studioBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff8fb"/>
+      <stop offset="52%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#eff8ff"/>
+    </linearGradient>
+    <radialGradient id="pinkGlow" cx="22%" cy="32%" r="45%">
+      <stop offset="0%" stop-color="#fbcfe8" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#fbcfe8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="skyGlow" cx="82%" cy="35%" r="44%">
+      <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#bae6fd" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="goldGlow" cx="50%" cy="18%" r="42%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#fde68a" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- 3D Skin & Hair Gradients -->
+    <radialGradient id="skin3D" cx="38%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#fff0e5"/>
+      <stop offset="68%" stop-color="#fbd3b6"/>
+      <stop offset="100%" stop-color="#eab38f"/>
+    </radialGradient>
+    <linearGradient id="hairDark3D" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4a3731"/>
+      <stop offset="55%" stop-color="#2c1e1a"/>
+      <stop offset="100%" stop-color="#1a110e"/>
+    </linearGradient>
+    <linearGradient id="hairChestnut3D" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6b4a3d"/>
+      <stop offset="55%" stop-color="#452c24"/>
+      <stop offset="100%" stop-color="#2a1a15"/>
+    </linearGradient>
+
+    <!-- 3D Garment Gradients Matching Actual 3 RUTS Shirts -->
+    <!-- 1. Navy Workshop Shirt -->
+    <linearGradient id="shopNavy3D" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#233d73"/>
+      <stop offset="50%" stop-color="#15284e"/>
+      <stop offset="100%" stop-color="#0c1730"/>
+    </linearGradient>
+    <!-- 2. Maroon-Red Faculty Activity Polo -->
+    <linearGradient id="facRed3D" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9e1c2b"/>
+      <stop offset="52%" stop-color="#781321"/>
+      <stop offset="100%" stop-color="#4e0913"/>
+    </linearGradient>
+    <!-- 3. Golden Yellow University Activity Polo -->
+    <linearGradient id="uniYellow3D" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="55%" stop-color="#f5b80c"/>
+      <stop offset="100%" stop-color="#d99006"/>
+    </linearGradient>
+
+    <!-- Trousers & Accessories -->
+    <linearGradient id="pants3D" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="55%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="gold3D" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="48%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="pink3D" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fbcfe8"/>
+      <stop offset="48%" stop-color="#f472b6"/>
+      <stop offset="100%" stop-color="#db2777"/>
+    </linearGradient>
+    <linearGradient id="sky3D" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#bae6fd"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+
+    <!-- Soft 3D Drop Shadow -->
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#4c0519" flood-opacity="0.16"/>
+    </filter>
+    <filter id="orbShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#0284c7" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <!-- Studio Canvas -->
+  <rect width="800" height="450" fill="url(#studioBg)"/>
+  <rect width="800" height="450" fill="url(#pinkGlow)"/>
+  <rect width="800" height="450" fill="url(#skyGlow)"/>
+  <rect width="800" height="450" fill="url(#goldGlow)"/>
+
+  <!-- 3D Floor Shadow -->
+  <ellipse cx="400" cy="406" rx="305" ry="22" fill="#881337" opacity="0.10"/>
+
+  <!-- Floating 3D Gear Top Center -->
+  <g transform="translate(400 54)" filter="url(#orbShadow)">
+    <circle r="24" fill="url(#gold3D)"/>
+    <g fill="url(#gold3D)">
+      <rect x="-5" y="-31" width="10" height="9" rx="3"/>
+      <rect x="-5" y="22" width="10" height="9" rx="3"/>
+      <rect x="-31" y="-5" width="9" height="10" rx="3"/>
+      <rect x="22" y="-5" width="9" height="10" rx="3"/>
+      <rect x="-24" y="-24" width="10" height="9" rx="3" transform="rotate(-45 -19 -19)"/>
+      <rect x="14" y="14" width="10" height="9" rx="3" transform="rotate(-45 19 19)"/>
+      <rect x="14" y="-24" width="10" height="9" rx="3" transform="rotate(45 19 -19)"/>
+      <rect x="-24" y="14" width="10" height="9" rx="3" transform="rotate(45 -19 19)"/>
+    </g>
+    <circle r="10" fill="#fff8e1"/>
+  </g>
+
+  <!-- Floating 3D Pink Heart Left -->
+  <g transform="translate(86 150) rotate(-12)" filter="url(#orbShadow)">
+    <path d="M0 10 C-18 -10 -34 10 -18 28 L0 44 L18 28 C34 10 18 -10 0 10 Z" fill="url(#pink3D)"/>
+    <ellipse cx="-10" cy="10" rx="5" ry="3" fill="#ffffff" opacity="0.65" transform="rotate(-25 -10 10)"/>
+  </g>
+
+  <!-- Floating 3D Sky Blue Gem & Sparkles Right -->
+  <g transform="translate(712 130)" filter="url(#orbShadow)">
+    <circle r="18" fill="url(#sky3D)"/>
+    <ellipse cx="-5" cy="-6" rx="6" ry="4" fill="#ffffff" opacity="0.6"/>
+  </g>
+  <path d="M132 76 L136 86 L146 90 L136 94 L132 104 L128 94 L118 90 L128 86 Z" fill="url(#gold3D)"/>
+  <path d="M674 66 L678 75 L687 79 L678 83 L674 92 L670 83 L661 79 L670 75 Z" fill="url(#gold3D)"/>
+  <path d="M726 244 L729 252 L737 255 L729 258 L726 266 L723 258 L715 255 L723 252 Z" fill="url(#pink3D)"/>
+
+  <!-- ===================================================================== -->
+  <!-- STUDENT 1 (LEFT): 3D Navy Workshop Shirt (ENG-01)                      -->
+  <!-- ===================================================================== -->
+  <g transform="translate(185 215)" filter="url(#softShadow)">
+    <!-- Legs & Shoes -->
+    <rect x="-32" y="102" width="26" height="62" rx="10" fill="url(#pants3D)"/>
+    <rect x="6" y="102" width="26" height="62" rx="10" fill="url(#pants3D)"/>
+    <ellipse cx="-20" cy="168" rx="18" ry="10" fill="#1e293b"/>
+    <ellipse cx="-20" cy="165" rx="16" ry="7" fill="#f8fafc"/>
+    <ellipse cx="20" cy="168" rx="18" ry="10" fill="#1e293b"/>
+    <ellipse cx="20" cy="165" rx="16" ry="7" fill="#f8fafc"/>
+
+    <!-- Neck & Arms -->
+    <rect x="-12" y="-14" width="24" height="24" rx="10" fill="url(#skin3D)"/>
+    <ellipse cx="-58" cy="54" rx="12" ry="26" rx2="12" fill="url(#skin3D)" transform="rotate(14 -58 54)"/>
+    <ellipse cx="58" cy="54" rx="12" ry="26" fill="url(#skin3D)" transform="rotate(-14 58 54)"/>
+
+    <!-- Navy Workshop Shirt Body & Short Sleeves -->
+    <path d="M-40 4 L-68 24 L-56 54 L-38 42 L-38 112 L38 112 L38 42 L56 54 L68 24 L40 4 Z" fill="url(#shopNavy3D)"/>
+    <!-- Workshop Waistband Hem & Button Placket -->
+    <rect x="-38" y="102" width="76" height="10" rx="3" fill="#0d1a35"/>
+    <line x1="0" y1="12" x2="0" y2="108" stroke="#38548e" stroke-width="2"/>
+    <circle cx="0" cy="24" r="2.6" fill="#94a3b8"/>
+    <circle cx="0" cy="44" r="2.6" fill="#94a3b8"/>
+    <circle cx="0" cy="64" r="2.6" fill="#94a3b8"/>
+    <circle cx="0" cy="84" r="2.6" fill="#94a3b8"/>
+    <!-- Shirt Collar -->
+    <polygon points="-22,4 0,18 -14,24" fill="#233d73"/>
+    <polygon points="22,4 0,18 14,24" fill="#233d73"/>
+    <!-- Left Chest Pocket + Emblem Crest -->
+    <rect x="11" y="28" width="20" height="22" rx="3" fill="#1c3362" stroke="#38548e" stroke-width="1.3"/>
+    <circle cx="21" cy="39" r="5.5" fill="url(#gold3D)"/>
+    <circle cx="21" cy="39" r="3" fill="#15284e"/>
+
+    <!-- 3D Chibi Head -->
+    <ellipse cx="-46" cy="-54" rx="9" ry="12" fill="url(#skin3D)"/>
+    <ellipse cx="46" cy="-54" rx="9" ry="12" fill="url(#skin3D)"/>
+    <circle cx="0" cy="-58" r="48" fill="url(#skin3D)"/>
+    <!-- Hair -->
+    <path d="M-48 -62 C-52 -106 -16 -122 12 -118 C42 -114 54 -88 48 -58 C42 -78 28 -86 12 -82 C-4 -78 -22 -84 -36 -74 Z" fill="url(#hairDark3D)"/>
+    <path d="M-24 -116 C-8 -124 12 -120 22 -108 C8 -108 -10 -110 -24 -116 Z" fill="#5e4740" opacity="0.6"/>
+    <!-- Glossy 3D Eyes & Smile -->
+    <ellipse cx="-18" cy="-54" rx="8.5" ry="10.5" fill="#1e1311"/>
+    <ellipse cx="18" cy="-54" rx="8.5" ry="10.5" fill="#1e1311"/>
+    <circle cx="-15" cy="-58" r="3.4" fill="#ffffff"/>
+    <circle cx="21" cy="-58" r="3.4" fill="#ffffff"/>
+    <circle cx="-21" cy="-50" r="1.6" fill="#ffffff"/>
+    <circle cx="15" cy="-50" r="1.6" fill="#ffffff"/>
+    <ellipse cx="-30" cy="-42" rx="7" ry="4" fill="#f472b6" opacity="0.45"/>
+    <ellipse cx="30" cy="-42" rx="7" ry="4" fill="#f472b6" opacity="0.45"/>
+    <path d="M-10 -34 Q0 -23 10 -34 Z" fill="#e11d48"/>
+    <path d="M-7 -34 Q0 -30 7 -34 Z" fill="#ffffff"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- STUDENT 3 (RIGHT): 3D Yellow University Polo Shirt (UNI-01)           -->
+  <!-- ===================================================================== -->
+  <g transform="translate(615 215)" filter="url(#softShadow)">
+    <!-- Legs & Shoes -->
+    <rect x="-32" y="102" width="26" height="62" rx="10" fill="url(#pants3D)"/>
+    <rect x="6" y="102" width="26" height="62" rx="10" fill="url(#pants3D)"/>
+    <ellipse cx="-20" cy="168" rx="18" ry="10" fill="#1e293b"/>
+    <ellipse cx="-20" cy="165" rx="16" ry="7" fill="#f8fafc"/>
+    <ellipse cx="20" cy="168" rx="18" ry="10" fill="#1e293b"/>
+    <ellipse cx="20" cy="165" rx="16" ry="7" fill="#f8fafc"/>
+
+    <!-- Neck & Arms -->
+    <rect x="-12" y="-14" width="24" height="24" rx="10" fill="url(#skin3D)"/>
+    <ellipse cx="-58" cy="54" rx="12" ry="26" fill="url(#skin3D)" transform="rotate(14 -58 54)"/>
+    <ellipse cx="58" cy="54" rx="12" ry="26" fill="url(#skin3D)" transform="rotate(-14 58 54)"/>
+
+    <!-- Yellow Polo Body -->
+    <path d="M-40 4 L-38 112 L38 112 L40 4 Z" fill="url(#uniYellow3D)"/>
+    <!-- Navy Raglan Sleeves -->
+    <path d="M-40 4 L-68 24 L-56 54 L-38 42 Z" fill="url(#shopNavy3D)"/>
+    <path d="M40 4 L68 24 L56 54 L38 42 Z" fill="url(#shopNavy3D)"/>
+    <!-- Navy Polo Collar & Placket -->
+    <polygon points="-22,4 0,20 22,4 15,-2 -15,-2" fill="#14254c"/>
+    <rect x="-4" y="16" width="8" height="28" rx="3" fill="#14254c"/>
+    <circle cx="0" cy="24" r="2" fill="#ffffff"/>
+    <circle cx="0" cy="34" r="2" fill="#ffffff"/>
+    <!-- Navy Geometric Graphic on Lower Right Side (like UNI-01 photo) -->
+    <polygon points="8,112 38,76 38,112" fill="#14254c" opacity="0.88"/>
+    <polygon points="18,112 38,90 38,112" fill="#ffffff" opacity="0.72"/>
+    <polygon points="-2,112 16,96 24,112" fill="#14254c" opacity="0.5"/>
+    <!-- Tiny RUTS chest mark -->
+    <rect x="12" y="34" width="16" height="5" rx="2" fill="#14254c"/>
+
+    <!-- 3D Chibi Head -->
+    <ellipse cx="-46" cy="-54" rx="9" ry="12" fill="url(#skin3D)"/>
+    <ellipse cx="46" cy="-54" rx="9" ry="12" fill="url(#skin3D)"/>
+    <circle cx="0" cy="-58" r="48" fill="url(#skin3D)"/>
+    <!-- Hair -->
+    <path d="M-48 -62 C-48 -108 -12 -120 14 -116 C40 -112 52 -84 48 -58 C38 -76 22 -84 2 -78 C-16 -72 -32 -80 -48 -62 Z" fill="url(#hairChestnut3D)"/>
+    <!-- Glossy 3D Eyes & Smile -->
+    <ellipse cx="-18" cy="-54" rx="8.5" ry="10.5" fill="#1e1311"/>
+    <ellipse cx="18" cy="-54" rx="8.5" ry="10.5" fill="#1e1311"/>
+    <circle cx="-15" cy="-58" r="3.4" fill="#ffffff"/>
+    <circle cx="21" cy="-58" r="3.4" fill="#ffffff"/>
+    <circle cx="-21" cy="-50" r="1.6" fill="#ffffff"/>
+    <circle cx="15" cy="-50" r="1.6" fill="#ffffff"/>
+    <ellipse cx="-30" cy="-42" rx="7" ry="4" fill="#f472b6" opacity="0.45"/>
+    <ellipse cx="30" cy="-42" rx="7" ry="4" fill="#f472b6" opacity="0.45"/>
+    <path d="M-10 -34 Q0 -23 10 -34 Z" fill="#e11d48"/>
+    <path d="M-7 -34 Q0 -30 7 -34 Z" fill="#ffffff"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- STUDENT 2 (CENTER): 3D Maroon-Red Faculty Activity Polo (ENG-02)      -->
+  <!-- ===================================================================== -->
+  <g transform="translate(400 222)" filter="url(#softShadow)">
+    <!-- Legs & Shoes -->
+    <rect x="-28" y="106" width="22" height="58" rx="9" fill="url(#skin3D)"/>
+    <rect x="6" y="106" width="22" height="58" rx="9" fill="url(#skin3D)"/>
+    <ellipse cx="-18" cy="166" rx="17" ry="9" fill="#1e293b"/>
+    <ellipse cx="-18" cy="163" rx="15" ry="6.5" fill="#f8fafc"/>
+    <ellipse cx="18" cy="166" rx="17" ry="9" fill="#1e293b"/>
+    <ellipse cx="18" cy="163" rx="15" ry="6.5" fill="#f8fafc"/>
+
+    <!-- Navy Pleated Skirt -->
+    <path d="M-38 88 L38 88 L48 124 L-48 124 Z" fill="url(#pants3D)"/>
+    <line x1="-18" y1="88" x2="-22" y2="124" stroke="#0f172a" stroke-width="2" opacity="0.5"/>
+    <line x1="0" y1="88" x2="0" y2="124" stroke="#0f172a" stroke-width="2" opacity="0.5"/>
+    <line x1="18" y1="88" x2="22" y2="124" stroke="#0f172a" stroke-width="2" opacity="0.5"/>
+
+    <!-- Ponytail Back -->
+    <ellipse cx="44" cy="-34" rx="18" ry="26" fill="url(#hairChestnut3D)" transform="rotate(-18 44 -34)"/>
+
+    <!-- Neck -->
+    <rect x="-12" y="-14" width="24" height="22" rx="10" fill="url(#skin3D)"/>
+
+    <!-- Maroon-Red Faculty Activity Polo Body & Sleeves -->
+    <path d="M-40 4 L-68 24 L-56 54 L-38 42 L-38 92 L38 92 L38 42 L56 54 L68 24 L40 4 Z" fill="url(#facRed3D)"/>
+    <!-- Golden Yellow Collar & Sleeve Trim (matching ENG-02 photo) -->
+    <path d="M-24 2 L0 20 L24 2" fill="none" stroke="#fbbf24" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M-67 27 L-57 52" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+    <path d="M67 27 L57 52" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+    <rect x="-4" y="16" width="8" height="28" rx="3" fill="#5e0d18" stroke="#fbbf24" stroke-width="1.2"/>
+    <circle cx="0" cy="24" r="2" fill="#ffffff"/>
+    <circle cx="0" cy="34" r="2" fill="#ffffff"/>
+    <!-- Tiny chest badge -->
+    <rect x="13" y="34" width="16" height="5" rx="2" fill="#fde68a"/>
+
+    <!-- Arms holding 3D Sky-Blue Tablet -->
+    <ellipse cx="-48" cy="52" rx="11" ry="22" fill="url(#skin3D)" transform="rotate(28 -48 52)"/>
+    <ellipse cx="48" cy="52" rx="11" ry="22" fill="url(#skin3D)" transform="rotate(-28 48 52)"/>
+
+    <!-- 3D Tablet with Golden Verified Ticket -->
+    <g transform="translate(0 68)">
+      <rect x="-46" y="-28" width="92" height="56" rx="11" fill="url(#sky3D)" stroke="#ffffff" stroke-width="2.5"/>
+      <rect x="-40" y="-22" width="80" height="44" rx="7" fill="#ffffff"/>
+      <rect x="-24" y="-12" width="48" height="24" rx="6" fill="url(#gold3D)"/>
+      <polyline points="-9,0 -2,7 11,-6" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- 3D Chibi Head -->
+    <ellipse cx="-46" cy="-56" rx="9" ry="12" fill="url(#skin3D)"/>
+    <ellipse cx="46" cy="-56" rx="9" ry="12" fill="url(#skin3D)"/>
+    <circle cx="0" cy="-60" r="49" fill="url(#skin3D)"/>
+    <!-- Cute Hair with Pink Bow -->
+    <path d="M-50 -62 C-52 -112 -14 -124 14 -120 C44 -116 54 -84 50 -58 C38 -74 20 -82 0 -76 C-18 -70 -36 -76 -50 -62 Z" fill="url(#hairChestnut3D)"/>
+    <ellipse cx="36" cy="-58" rx="9" ry="6" fill="url(#pink3D)" transform="rotate(-20 36 -58)"/>
+    <!-- Glossy 3D Eyes & Smile -->
+    <ellipse cx="-18" cy="-55" rx="9" ry="11" fill="#1e1311"/>
+    <ellipse cx="18" cy="-55" rx="9" ry="11" fill="#1e1311"/>
+    <circle cx="-15" cy="-59" r="3.6" fill="#ffffff"/>
+    <circle cx="21" cy="-59" r="3.6" fill="#ffffff"/>
+    <circle cx="-21" cy="-51" r="1.8" fill="#ffffff"/>
+    <circle cx="15" cy="-51" r="1.8" fill="#ffffff"/>
+    <ellipse cx="-31" cy="-42" rx="7.5" ry="4.5" fill="#f472b6" opacity="0.5"/>
+    <ellipse cx="31" cy="-42" rx="7.5" ry="4.5" fill="#f472b6" opacity="0.5"/>
+    <path d="M-9 -35 Q0 -24 9 -35 Z" fill="#e11d48"/>
+    <path d="M-6 -35 Q0 -31 6 -35 Z" fill="#ffffff"/>
+  </g>
+</svg>

@@ -72,11 +72,12 @@
     return requestWithTimeout(`${url}${sep}action=track&query=${encodeURIComponent(query)}`, { method: 'GET' });
   }
 
-  async function checkSlipHash(hash) {
+  async function checkSlipHash(hash, transRef = '') {
     const url = getAppsScriptUrl();
-    if (!isConfigured() || !hash) return { ok: false, skipped: true };
+    if (!isConfigured() || (!hash && !transRef)) return { ok: false, skipped: true };
     const sep = url.includes('?') ? '&' : '?';
-    return requestWithTimeout(`${url}${sep}action=checkSlip&hash=${encodeURIComponent(hash)}`, { method: 'GET' });
+    const refPart = transRef ? `&ref=${encodeURIComponent(transRef)}` : '';
+    return requestWithTimeout(`${url}${sep}action=checkSlip&hash=${encodeURIComponent(hash || '')}${refPart}`, { method: 'GET' });
   }
 
   async function fetchChatLogs() {

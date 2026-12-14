@@ -161,9 +161,6 @@
             <span data-i18n="heroPill">ระบบสั่งจองสำหรับนักศึกษา คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา</span>
           </div>
           <h1 data-i18n-html="heroTitle">ระบบสั่งจองเสื้อและอุปกรณ์สำหรับนักศึกษา <span>คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา</span></h1>
-          <p class="hero-desc" data-i18n="heroDesc">
-            ระบบสั่งจองสำหรับนักศึกษา คณะวิศวกรรมศาสตร์ มหาวิทยาลัยเทคโนโลยีราชมงคลศรีวิชัย อำเภอเมือง จังหวัดสงขลา — สั่งจองเสื้อช็อป เสื้อกิจกรรมคณะ เสื้อกิจกรรมมหาวิทยาลัย และชุดอุปกรณ์นักศึกษาชาย–หญิง ตรวจสอบสรุปยอดก่อนยืนยัน พร้อมแนบสลิปและตรวจสอบการโอนเบื้องต้น เพื่อรับสินค้า ณ อาคารศรีวิศววิทยา ชั้น 3
-          </p>
           <div class="hero-cta">
             <a href="#catalog" class="btn btn-accent btn-lg" data-i18n="heroCtaOrder">เลือกจองสินค้าเลย</a>
             <a href="#track" class="btn hero-btn-outline btn-lg" data-i18n="heroCtaTrack">ตรวจสอบสถานะการจอง</a>
@@ -187,7 +184,7 @@
         <div class="hero-right-col">
           <div class="hero-cute-card">
             <span class="hero-cute-pill-top">⚙️ RUTS Eng</span>
-            <img src="assets/hero-cute-eng.jpg" alt="ตัวการ์ตูนนักศึกษาคณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย" class="hero-cute-img" />
+            <img src="assets/hero-3d-eng.svg" alt="การ์ตูน 3D นักศึกษาคณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย ใส่เสื้อช็อปสีน้ำเงิน เสื้อกิจกรรมคณะสีแดง และเสื้อกิจกรรมมหาวิทยาลัยสีเหลือง" class="hero-cute-img" />
             <span class="hero-cute-pill-bottom" data-i18n="cuteHeroBadge">✨ ยืนยันง่าย รวดเร็ว!</span>
           </div>
           <aside class="hero-card" aria-label="กำหนดการสั่งจองและรับสินค้า">
@@ -334,7 +331,7 @@
             <line x1="12" y1="8" x2="12" y2="12"></line>
             <line x1="12" y1="16" x2="12.01" y2="16"></line>
           </svg>
-          <span data-i18n-html="mandatoryRuleHtml"><strong>เงื่อนไขสำคัญ:</strong> ระบบสั่งจองจะเสร็จสิ้นเมื่อท่านชำระเงินและแนบสลิปถูกต้องแล้วเท่านั้น</span>
+          <span data-i18n-html="mandatoryRuleHtml"><strong>เงื่อนไขสำคัญ:</strong> ระบบสั่งจองจะเสร็จสิ้นเมื่อท่านชำระเงินและแนบสลิปถูกต้องแล้วเท่านั้น • เมื่อสั่งจองแล้วไม่สามารถเปลี่ยนแปลงไซต์เสื้อหรือคืนเงินได้คะ</span>
         </div>
 
         <div class="two-col-layout">
@@ -472,12 +469,21 @@
                   </div>
                 </div>
 
-                <div style="margin-top:18px;">
+                <div class="mandatory-notice" style="margin-top:16px;margin-bottom:14px;">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:2px;">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                  </svg>
+                  <span data-i18n-html="noChangeRefundHtml"><strong>หมายเหตุก่อนยืนยันสั่งจอง:</strong> เมื่อสั่งจองแล้วไม่สามารถเปลี่ยนแปลงไซต์เสื้อหรือคืนเงินได้คะ</span>
+                </div>
+
+                <div>
                   <button type="submit" id="finalConfirmOrderBtn" class="btn btn-primary btn-lg btn-block" disabled data-i18n="btnFinalConfirm">
                     ยืนยันการโอนเงินและออกใบสั่งจอง
                   </button>
                   <p style="font-size:0.78rem;color:var(--text-muted);text-align:center;margin-top:8px;" data-i18n="finalNote">
-                    ระบบสั่งจองจะเสร็จสิ้นเมื่อท่านชำระเงินและแนบสลิปถูกต้องแล้วเท่านั้น
+                    ระบบสั่งจองจะเสร็จสิ้นเมื่อท่านชำระเงินและแนบสลิปถูกต้องแล้วเท่านั้น (เมื่อสั่งจองแล้วไม่สามารถเปลี่ยนแปลงไซต์เสื้อหรือคืนเงินได้คะ)
                   </p>
                 </div>
               </form>
@@ -750,6 +756,8 @@
   <script src="js/activity-logger.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/chatbot.js"></script>
+  <script src="js/vendor/jsQR.min.js"></script>
+  <script src="js/slip-verifier.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

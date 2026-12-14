@@ -37,6 +37,7 @@ const SHEET_SCHEMA = {
     'slipFileName',
     'slipThumbnail',
     'slipHash',
+    'qrTransRef',
     'slipScore',
     'statusStep',
     'pickedUp',
@@ -205,6 +206,7 @@ function readAllOrders(ss) {
       slipFileName: String(row[idx.slipFileName] || ''),
       slipDataUrl: String(row[idx.slipThumbnail] || ''),
       slipHash: idx.slipHash !== undefined ? String(row[idx.slipHash] || '') : '',
+      qrTransRef: idx.qrTransRef !== undefined ? String(row[idx.qrTransRef] || '') : '',
       slipScore: idx.slipScore !== undefined ? Number(row[idx.slipScore] || 0) : 0,
       statusStep: Number(row[idx.statusStep] || 2),
       pickedUp: row[idx.pickedUp] === true || String(row[idx.pickedUp]).toUpperCase() === 'TRUE',
@@ -478,10 +480,13 @@ function doGet(e) {
 
     const orders = readAllOrders(ss);
 
-    if (action === 'checkSlip' && e.parameter.hash) {
-      const targetHash = String(e.parameter.hash).trim();
+    if (action === 'checkSlip' && (e.parameter.hash || e.parameter.ref)) {
+      const targetHash = String(e.parameter.hash || '').trim();
+      const targetRef = String(e.parameter.ref || '').trim().toUpperCase();
       const existingOrder = orders.find(function (o) {
-        return o.slipHash && o.slipHash === targetHash;
+        const hashDup = targetHash && o.slipHash && o.slipHash === targetHash;
+        const refDup = targetRef && o.qrTransRef && String(o.qrTransRef).trim().toUpperCase() === targetRef;
+        return hashDup || refDup;
       });
       return jsonResponse({
         ok: true,
@@ -537,10 +542,15 @@ function doPost(e) {
       const ordersSheet = ss.getSheetByName('Orders');
       const itemsSheet = ss.getSheetByName('OrderItems');
 
-      if (o.slipHash) {
+      if (o.slipHash || o.qrTransRef) {
         const existingOrders = readAllOrders(ss);
         const dup = existingOrders.find(function (ex) {
-          return ex.slipHash && ex.slipHash === o.slipHash;
+          const hashMatch = o.slipHash && ex.slipHash && ex.slipHash === o.slipHash;
+          const qrRefMatch =
+            o.qrTransRef &&
+            ex.qrTransRef &&
+            String(ex.qrTransRef).trim().toUpperCase() === String(o.qrTransRef).trim().toUpperCase();
+          return hashMatch || qrRefMatch;
         });
         if (dup) {
           return jsonResponse({
@@ -579,6 +589,7 @@ function doPost(e) {
         slipFileName: o.slipFileName || '',
         slipThumbnail: safeThumb,
         slipHash: o.slipHash || '',
+        qrTransRef: o.qrTransRef || '',
         slipScore: Number(o.slipScore || 0),
         statusStep: Number(o.statusStep || 2),
         pickedUp: Boolean(o.pickedUp),

@@ -23,7 +23,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Mali:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="css/styles.css" />
 </head>
@@ -47,17 +47,15 @@
   <!-- Sticky Navbar -->
   <header class="navbar no-print">
     <div class="container navbar-inner">
-      <a href="#top" class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-        </div>
-        <div class="brand-text">
-          <span class="brand-title">RUTS ENG Uniform PRE-ORDER</span>
-          <span class="brand-subtitle" data-i18n="brandSub">ระบบสั่งจองสำหรับนักศึกษา คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา</span>
-        </div>
+      <a href="#top" class="brand brand-ruts-logo" aria-label="RUTS คณะวิศวกรรมศาสตร์ มหาวิทยาลัยเทคโนโลยีราชมงคลศรีวิชัย">
+        <span class="ruts-wordmark" aria-hidden="true">
+          <span class="ruts-navy">RUT</span><span class="ruts-gold">S</span>
+        </span>
+        <span class="ruts-logo-divider" aria-hidden="true"></span>
+        <span class="ruts-logo-text">
+          <span class="ruts-logo-faculty" data-i18n="logoFaculty">คณะวิศวกรรมศาสตร์</span>
+          <span class="ruts-logo-univ" data-i18n="logoUniv">มหาวิทยาลัยเทคโนโลยีราชมงคลศรีวิชัย</span>
+        </span>
       </a>
 
       <nav class="nav-links" aria-label="เมนูหลัก">
@@ -187,6 +185,11 @@
         </div>
 
         <div class="hero-right-col">
+          <div class="hero-cute-card">
+            <span class="hero-cute-pill-top">⚙️ RUTS Eng</span>
+            <img src="assets/hero-cute-eng.jpg" alt="ตัวการ์ตูนนักศึกษาคณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย" class="hero-cute-img" />
+            <span class="hero-cute-pill-bottom" data-i18n="cuteHeroBadge">✨ ยืนยันง่าย รวดเร็ว!</span>
+          </div>
           <aside class="hero-card" aria-label="กำหนดการสั่งจองและรับสินค้า">
             <div class="hero-card-header">
               <span class="hero-card-title" data-i18n="heroCardTitle">กำหนดการสั่งจองและชำระเงิน</span>
@@ -690,14 +693,12 @@
   </aside>
 
   <!-- Offline Website-Scoped Q&A Chatbot (Bottom-Right Corner) -->
-  <div class="chatbot-widget no-print" aria-label="ระบบถาม-ตอบอัตโนมัติ">
+  <div id="chatbotWidget" class="chatbot-widget no-print" aria-label="ระบบถาม-ตอบอัตโนมัติ">
     <section id="chatbotWindow" class="chatbot-window" role="dialog" aria-label="หน้าต่างถาม-ตอบ RUTS ENG Uniform">
       <div class="chatbot-header">
         <div class="chatbot-header-left">
-          <div class="chatbot-avatar" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-            </svg>
+          <div class="chatbot-avatar chatbot-avatar-img" aria-hidden="true">
+            <img src="assets/cute-eng-bot.jpg" alt="RUTS Eng Bot" />
           </div>
           <div>
             <div id="chatbotTitle" class="chatbot-title">ผู้ช่วยตอบคำถาม RUTS ENG Uniform</div>

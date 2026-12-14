@@ -1,31 +1,43 @@
 /* ==========================================================================
-   ENG-GEAR | Engineering Student Shirt & Equipment Pre-order System
-   Theme: Modern Industrial & Academic Clean (Crimson Maroon + Charcoal + Gold)
+   RUTS ENG Uniform PRE-ORDER | Pastel Kawaii Engineering Theme
+   Palette: Maroon (#881337) • Golden Yellow (#f59e0b) • White (#ffffff)
+            • Sky Blue (#0ea5e9) • Pastel Pink (#ec4899)
    ========================================================================== */
 
 :root {
   --primary: #881337;
   --primary-dark: #6b0f2b;
-  --primary-light: #ffe4e6;
-  --primary-soft: #fff1f2;
+  --primary-light: #fce7f3;
+  --primary-soft: #fdf2f8;
 
-  --secondary: #0f172a;
-  --secondary-mid: #1e293b;
-  --secondary-light: #334155;
+  --secondary: #1e293b;
+  --secondary-mid: #334155;
+  --secondary-light: #475569;
 
-  --accent: #d97706;
+  --accent: #f59e0b;
+  --accent-gold: #fbbf24;
   --accent-light: #fef3c7;
 
-  --bg-page: #f8fafc;
-  --bg-card: #ffffff;
-  --bg-muted: #f1f5f9;
+  --sky: #0ea5e9;
+  --sky-light: #38bdf8;
+  --sky-soft: #e0f2fe;
+  --sky-border: #bae6fd;
 
-  --text-main: #0f172a;
+  --pink: #ec4899;
+  --pink-light: #f472b6;
+  --pink-soft: #fdf2f8;
+  --pink-border: #fbcfe8;
+
+  --bg-page: #fffbfe;
+  --bg-card: #ffffff;
+  --bg-muted: #f0f9ff;
+
+  --text-main: #1e293b;
   --text-muted: #475569;
   --text-light: #64748b;
 
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --border: #f1e4ee;
+  --border-strong: #d8e7f5;
 
   --success: #059669;
   --success-bg: #d1fae5;
@@ -34,16 +46,17 @@
   --danger: #dc2626;
   --danger-bg: #fee2e2;
 
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
-  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.14);
+  --shadow-sm: 0 2px 6px rgba(136, 19, 55, 0.06);
+  --shadow-md: 0 6px 18px rgba(136, 19, 55, 0.1);
+  --shadow-lg: 0 14px 36px rgba(107, 15, 43, 0.16);
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
   --radius-xl: 24px;
 
   --font-sans: 'Prompt', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mali: 'Mali', 'Prompt', 'Noto Sans Thai', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -225,11 +238,11 @@ a {
 
 /* Top Announcement Bar */
 .announcement-bar {
-  background: var(--secondary);
-  color: #e2e8f0;
+  background: linear-gradient(90deg, #6b0f2b 0%, #881337 58%, #9f1239 100%);
+  color: #fff8fb;
   font-size: 0.84rem;
   padding: 8px 0;
-  border-bottom: 2px solid var(--accent);
+  border-bottom: 2.5px solid var(--accent-gold);
 }
 
 .announcement-inner {
@@ -241,12 +254,13 @@ a {
 }
 
 .announcement-tag {
-  background: var(--accent);
-  color: #ffffff;
-  font-size: 0.72rem;
+  background: var(--accent-gold);
+  color: #4c0519;
+  font-family: var(--font-mali);
+  font-size: 0.74rem;
   font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
   letter-spacing: 0.03em;
 }
 
@@ -255,16 +269,16 @@ a {
   position: sticky;
   top: 0;
   z-index: 90;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  border-bottom: 2px solid var(--pink-border);
 }
 
 .navbar-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 70px;
+  height: 74px;
   gap: 16px;
 }
 
@@ -274,35 +288,66 @@ a {
   gap: 12px;
 }
 
-.brand-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  box-shadow: var(--shadow-sm);
+/* Horizontal RUTS Faculty of Engineering Logo in Mali Font */
+.brand-ruts-logo {
+  font-family: var(--font-mali);
+  gap: 12px;
+  padding: 4px 0;
 }
 
-.brand-text {
+.ruts-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: var(--font-mali);
+  font-size: clamp(1.45rem, 2.2vw, 1.9rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.ruts-navy {
+  color: #162a52;
+}
+
+.ruts-gold {
+  color: #e09f1f;
+}
+
+.ruts-logo-divider {
+  width: 2px;
+  height: 36px;
+  background: linear-gradient(180deg, #38bdf8 0%, #64748b 50%, #f472b6 100%);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.ruts-logo-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.2;
+  justify-content: center;
+  line-height: 1.22;
+  font-family: var(--font-mali);
 }
 
-.brand-title {
-  font-size: 1.05rem;
+.ruts-logo-faculty {
+  font-size: clamp(0.9rem, 1.3vw, 1.06rem);
   font-weight: 700;
-  color: var(--secondary);
-  letter-spacing: -0.01em;
+  color: #162a52;
 }
 
-.brand-subtitle {
-  font-size: 0.75rem;
-  color: var(--text-light);
+.ruts-logo-univ {
+  font-size: clamp(0.64rem, 0.9vw, 0.74rem);
+  font-weight: 500;
+  color: #475569;
+}
+
+@media (max-width: 480px) {
+  .ruts-logo-univ {
+    display: none;
+  }
+  .ruts-logo-divider {
+    height: 24px;
+  }
 }
 
 .nav-links {
@@ -336,18 +381,20 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--secondary);
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--primary) 0%, #be185d 100%);
   color: #ffffff;
   font-size: 0.9rem;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(190, 24, 93, 0.25);
   transition: all var(--transition);
 }
 
 .cart-trigger:hover {
-  background: var(--primary);
+  background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
+  transform: translateY(-1px);
 }
 
 .cart-count {
@@ -355,8 +402,8 @@ a {
   height: 22px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--accent);
-  color: #ffffff;
+  background: var(--accent-gold);
+  color: #4c0519;
   font-size: 0.75rem;
   font-weight: 700;
   display: inline-flex;
@@ -386,16 +433,17 @@ a {
   display: flex;
 }
 
-/* Hero Section */
+/* Hero Section (Maroon + Gold + White + Sky Blue + Cute Pink Palette) */
 .hero {
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(circle at 88% 20%, rgba(217, 119, 6, 0.18), transparent 38%),
-    radial-gradient(circle at 12% 85%, rgba(136, 19, 55, 0.35), transparent 45%),
-    linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #4c0519 100%);
+    radial-gradient(circle at 88% 18%, rgba(251, 191, 36, 0.3), transparent 38%),
+    radial-gradient(circle at 12% 85%, rgba(244, 114, 182, 0.32), transparent 44%),
+    radial-gradient(circle at 60% 85%, rgba(56, 189, 248, 0.24), transparent 40%),
+    linear-gradient(135deg, #6b0f2b 0%, #881337 52%, #9f1239 100%);
   color: #ffffff;
-  padding: 64px 0 72px;
+  padding: 58px 0 68px;
 }
 
 .hero::before {
@@ -403,9 +451,10 @@ a {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 32px 32px;
+    radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 28px 28px;
   pointer-events: none;
 }
 
@@ -413,8 +462,8 @@ a {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
-  gap: 40px;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 36px;
   align-items: center;
 }
 
@@ -424,38 +473,87 @@ a {
   gap: 8px;
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1.5px solid rgba(251, 207, 232, 0.55);
+  color: #fff8fb;
   font-size: 0.84rem;
   font-weight: 500;
   margin-bottom: 18px;
 }
 
 .hero-pill-dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.25);
+  background: #38bdf8;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.3);
 }
 
 .hero h1 {
-  font-size: clamp(1.9rem, 3.6vw, 2.85rem);
+  font-size: clamp(1.85rem, 3.5vw, 2.75rem);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.22;
   margin-bottom: 16px;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
 }
 
 .hero h1 span {
-  color: #fbbf24;
+  color: #fde047;
+  text-shadow: 0 2px 10px rgba(76, 5, 25, 0.3);
 }
 
 .hero-desc {
-  color: #cbd5e1;
-  font-size: 1.02rem;
+  color: #fdf2f8;
+  font-size: 1rem;
   max-width: 580px;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
+}
+
+/* Cute Illustrated Showcase Card in Hero */
+.hero-cute-card {
+  position: relative;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #ffffff 0%, #fff1f7 100%);
+  border: 3px solid #fbbf24;
+  padding: 10px;
+  box-shadow: 0 18px 40px rgba(76, 5, 25, 0.35);
+}
+
+.hero-cute-img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  object-fit: cover;
+  border-radius: 14px;
+  background: #fffafb;
+}
+
+.hero-cute-pill-top {
+  position: absolute;
+  top: -12px;
+  left: 16px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #fbbf24;
+  color: #4c0519;
+  font-family: var(--font-mali);
+  font-size: 0.82rem;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+
+.hero-cute-pill-bottom {
+  position: absolute;
+  bottom: -12px;
+  right: 16px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f472b6 0%, #ec4899 100%);
+  color: #ffffff;
+  font-family: var(--font-mali);
+  font-size: 0.84rem;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(236, 72, 153, 0.35);
 }
 
 .hero-cta {
@@ -497,11 +595,11 @@ a {
 
 /* Hero Schedule Card */
 .hero-card {
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(76, 5, 25, 0.62);
+  border: 1.5px solid rgba(186, 230, 253, 0.38);
   backdrop-filter: blur(12px);
   border-radius: var(--radius-lg);
-  padding: 24px;
+  padding: 22px;
   box-shadow: var(--shadow-lg);
 }
 
@@ -563,9 +661,9 @@ a {
 }
 
 .section-alt {
-  background: #ffffff;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, #ffffff 0%, #fdf2f8 52%, #f0f9ff 100%);
+  border-top: 1.5px solid var(--pink-border);
+  border-bottom: 1.5px solid var(--sky-border);
 }
 
 .section-header {
@@ -625,8 +723,9 @@ a {
 .step-num {
   width: 34px;
   height: 34px;
-  border-radius: 8px;
-  background: var(--primary-soft);
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--pink-soft) 0%, var(--sky-soft) 100%);
+  border: 1px solid var(--pink-border);
   color: var(--primary);
   font-family: var(--font-mono);
   font-weight: 700;
@@ -737,7 +836,7 @@ a {
 .product-card:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-md);
-  border-color: var(--border-strong);
+  border-color: var(--pink-light);
 }
 
 .product-visual {
@@ -1274,10 +1373,10 @@ a {
 
 /* Footer */
 .footer {
-  background: var(--secondary);
-  color: #cbd5e1;
+  background: linear-gradient(135deg, #4c0519 0%, #6b0f2b 58%, #1e293b 100%);
+  color: #fce7f3;
   padding: 48px 0 28px;
-  border-top: 4px solid var(--primary);
+  border-top: 4px solid var(--accent-gold);
 }
 
 .footer-grid {
@@ -1863,8 +1962,9 @@ a {
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  background: var(--bg-muted);
-  color: var(--primary);
+  background: linear-gradient(135deg, var(--sky-soft) 0%, var(--pink-soft) 100%);
+  border: 1px solid var(--sky-border);
+  color: var(--sky);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1907,12 +2007,26 @@ a {
 }
 
 [data-theme="dark"] .announcement-bar {
-  background: #060a14;
-  color: #cbd5e1;
+  background: linear-gradient(90deg, #2d0615 0%, #4c0519 60%, #1e293b 100%);
+  color: #fce7f3;
 }
 
 [data-theme="dark"] .navbar {
-  background: rgba(11, 17, 32, 0.92);
+  background: rgba(15, 23, 42, 0.94);
+  border-bottom-color: rgba(244, 114, 182, 0.35);
+}
+
+[data-theme="dark"] .ruts-navy,
+[data-theme="dark"] .ruts-logo-faculty {
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .ruts-gold {
+  color: #fbbf24;
+}
+
+[data-theme="dark"] .ruts-logo-univ {
+  color: #cbd5e1;
 }
 
 [data-theme="dark"] .mobile-nav {
@@ -2101,26 +2215,40 @@ a {
   gap: 9px;
   padding: 12px 18px;
   border-radius: 999px;
-  background: linear-gradient(135deg, var(--primary) 0%, #1e293b 100%);
+  background: linear-gradient(135deg, #881337 0%, #ec4899 55%, #0ea5e9 100%);
   color: #ffffff;
+  font-family: var(--font-mali);
   font-weight: 600;
   font-size: 0.92rem;
   box-shadow: var(--shadow-lg);
-  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  border: 2px solid #fbbf24;
   transition: transform var(--transition), box-shadow var(--transition);
 }
 
 .chatbot-launcher:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.28);
+  box-shadow: 0 14px 30px rgba(236, 72, 153, 0.35);
 }
 
 .chatbot-launcher-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25);
+  background: #fde047;
+  box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.3);
+}
+
+.chatbot-avatar-img {
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #fbbf24;
+  background: #ffffff;
+}
+
+.chatbot-avatar-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .chatbot-window {
@@ -2143,13 +2271,14 @@ a {
 }
 
 .chatbot-header {
-  background: linear-gradient(135deg, #0f172a 0%, #7f1d1d 100%);
+  background: linear-gradient(135deg, #6b0f2b 0%, #881337 60%, #be185d 100%);
   color: #ffffff;
   padding: 14px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  border-bottom: 2px solid #fbbf24;
 }
 
 .chatbot-header-left {

@@ -8,11 +8,12 @@
 
   const STORAGE_KEYS = {
     CART: 'eng_gear_cart_v3',
-    ORDERS: 'eng_gear_orders_v5',
+    MY_ORDERS: 'eng_gear_my_orders_v1',
     STOCK: 'eng_gear_stock_v1',
     THEME: 'eng_gear_theme_v1',
     LANG: 'eng_gear_lang_v1'
   };
+  const ADMIN_TOKEN_SESSION_KEY = 'eng_gear_admin_token_v1';
 
   const ALLOWED_SLIP_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
   const MIN_SLIP_BYTES = 10 * 1024;
@@ -41,7 +42,7 @@
     activeCategory: 'all',
     searchQuery: '',
     cart: loadStorage(STORAGE_KEYS.CART, []),
-    orders: loadStorage(STORAGE_KEYS.ORDERS, INITIAL_SAMPLE_ORDERS),
+    orders: loadStorage(STORAGE_KEYS.MY_ORDERS, []),
     stockMap: loadStorage(STORAGE_KEYS.STOCK, {}),
     selectedProduct: null,
     modalOptions: {},
@@ -51,15 +52,67 @@
     lastReceiptOrder: null,
     lastTrackedOrder: null,
     adminAuthenticated: false,
+    adminToken: (() => {
+      try {
+        return sessionStorage.getItem(ADMIN_TOKEN_SESSION_KEY) || '';
+      } catch {
+        return '';
+      }
+    })(),
     adminFilter: 'all',
     adminSelectedOrderId: null,
     activityFilter: 'all',
-    systemClosed: typeof isBookingSystemClosed === 'function' ? isBookingSystemClosed() : false
+    systemClosed: false
   };
 
   let productSearchLogTimer = null;
   let autoCloseTimer = null;
   let autoClosePollInterval = null;
+
+  async function syncAuthoritativeTime() {
+    const sync = window.__ENG_TIME_SYNC;
+    if (!sync) return;
+
+    // 1. Primary: Google Apps Script server time (Google server clock)
+    if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
+      try {
+        const res = await window.EngSheetsSync.fetchServerTime();
+        if (res && res.ok && Number.isFinite(res.serverTimeMs)) {
+          sync.synced = true;
+          sync.failed = false;
+          sync.serverMsAtSync = Number(res.serverTimeMs);
+          sync.perfAtSync = performance.now();
+          enforceScheduleLock(true);
+          scheduleAutoCloseAtCutoff();
+          return;
+        }
+      } catch {
+        // Fallback to HTTP HEAD Date header
+      }
+    }
+
+    // 2. Secondary: Network HTTP Date header from origin CDN
+    try {
+      const resp = await fetch(window.location.href, { method: 'HEAD', cache: 'no-store' });
+      const dateHeader = resp.headers && resp.headers.get('date');
+      const netMs = dateHeader ? Date.parse(dateHeader) : NaN;
+      if (Number.isFinite(netMs)) {
+        sync.synced = true;
+        sync.failed = false;
+        sync.serverMsAtSync = netMs;
+        sync.perfAtSync = performance.now();
+        enforceScheduleLock(true);
+        scheduleAutoCloseAtCutoff();
+        return;
+      }
+    } catch {
+      // Network offline fallback
+    }
+
+    sync.failed = true;
+    enforceScheduleLock(true);
+    scheduleAutoCloseAtCutoff();
+  }
 
   function enforceScheduleLock(triggeredLive = false) {
     const closed = typeof isBookingSystemClosed === 'function' ? isBookingSystemClosed() : false;
@@ -98,7 +151,7 @@
         logActivity(
           'system_auto_closed',
           'system',
-          'ปิดระบบอัตโนมัติ (OUT OF ORDER) เมื่อครบกำหนด 30 มกราคม 2570 เวลา 24.00 น.',
+          'ปิดระบบอัตโนมัติ (OUT OF ORDER) เมื่อครบกำหนด 28 กุมภาพันธ์ 2570 เวลา 24.00 น.',
           true
         );
         showToast(
@@ -129,7 +182,15 @@
     const cutoffMs = Date.parse(BOOKING_SCHEDULE_CONFIG.closeAtIso);
     if (!Number.isFinite(cutoffMs)) return;
 
-    const remaining = cutoffMs - Date.now();
+    const currentMs = typeof getAuthoritativeNowMs === 'function' ? getAuthoritativeNowMs() : null;
+    if (currentMs === null) {
+      if (window.__ENG_TIME_SYNC && window.__ENG_TIME_SYNC.failed) {
+        if (Date.now() >= cutoffMs) enforceScheduleLock(true);
+      }
+      return;
+    }
+
+    const remaining = cutoffMs - currentMs;
     if (remaining <= 0) {
       enforceScheduleLock(true);
       return;
@@ -787,15 +848,15 @@
     }
 
     const studentName = document.getElementById('studentName').value.trim();
-    const studentId = document.getElementById('studentId').value.trim();
     const studentYear = document.getElementById('studentYear').value;
     const studentMajor = document.getElementById('studentMajor').value;
-    const studentPhone = document.getElementById('studentPhone').value.trim();
-    const studentContact = document.getElementById('studentContact').value.trim();
+    const phoneInputEl = document.getElementById('studentPhone');
+    const studentPhone = phoneInputEl.value.replace(/\D/g, '').trim();
+    phoneInputEl.value = studentPhone;
     const deliveryMethod = document.querySelector('input[name="deliveryMethod"]:checked').value;
     const shippingAddress = document.getElementById('shippingAddress').value.trim();
 
-    if (!studentName || !studentId || !studentYear || !studentMajor || !studentPhone) {
+    if (!studentName || !studentYear || !studentMajor || !studentPhone) {
       showToast(
         state.lang === 'en'
           ? 'Please complete all required (*) student fields.'
@@ -804,13 +865,13 @@
       return;
     }
 
-    if (!/^\d{8,13}$/.test(studentId)) {
+    if (!/^\d{9,10}$/.test(studentPhone)) {
       showToast(
         state.lang === 'en'
-          ? 'Student ID must be 8–13 digits.'
-          : 'รหัสนักศึกษาต้องเป็นตัวเลข 8–13 หลัก'
+          ? 'Phone number must contain 9–10 digits only (numbers only).'
+          : 'เบอร์โทรติดต่อต้องเป็นตัวเลขเท่านั้น (9–10 หลัก เช่น 0812345678)'
       );
-      document.getElementById('studentId').focus();
+      phoneInputEl.focus();
       return;
     }
 
@@ -826,11 +887,9 @@
 
     state.pendingDraft = {
       studentName,
-      studentId,
       studentYear,
       studentMajor,
       studentPhone,
-      studentContact,
       deliveryMethod,
       pickupSlot: deliveryMethod === 'pickup' ? 'notify' : shippingAddress
     };
@@ -839,7 +898,7 @@
     logActivity(
       'checkout_step1_submit',
       'order',
-      `สรุปข้อมูลผู้จอง ${studentId} (${deliveryMethod === 'pickup' ? 'รับที่คณะ' : 'ส่งพัสดุ'})`
+      `สรุปข้อมูลผู้จอง (${studentMajor} / ${deliveryMethod === 'pickup' ? 'รับที่คณะ' : 'ส่งพัสดุ'})`
     );
     document.getElementById('checkoutForm').classList.add('hidden');
     document.getElementById('paymentVerifyPanel').classList.remove('hidden');
@@ -872,8 +931,8 @@
         <span class="badge badge-primary">${state.lang === 'en' ? 'Awaiting Payment & Slip' : 'รอโอนเงิน & แนบสลิป'}</span>
       </div>
       <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:10px;">
-        ${state.lang === 'en' ? 'Student' : 'ผู้สั่งจอง'}: <strong style="color:var(--text-main);">${escapeHtml(d.studentName)}</strong> (<span class="mono">${escapeHtml(d.studentId)}</span>) • ${escapeHtml(d.studentYear)} ${escapeHtml(majorLabel)}<br/>
-        ${state.lang === 'en' ? 'Delivery' : 'รับสินค้า'}: ${deliveryText}
+        ${state.lang === 'en' ? 'Student' : 'ผู้สั่งจอง'}: <strong style="color:var(--text-main);">${escapeHtml(d.studentName)}</strong> • ${escapeHtml(d.studentYear)} ${escapeHtml(majorLabel)}<br/>
+        ${state.lang === 'en' ? 'Phone' : 'เบอร์ติดต่อ'}: <span class="mono">${escapeHtml(d.studentPhone)}</span> • ${state.lang === 'en' ? 'Delivery' : 'รับสินค้า'}: ${deliveryText}
       </div>
       <div style="border-top:1px dashed var(--border-strong);border-bottom:1px dashed var(--border-strong);padding:8px 0;margin-bottom:8px;">
         ${itemsListHtml || `<span style="color:var(--danger);">${escapeHtml(t('emptySummaryText'))}</span>`}
@@ -1073,6 +1132,27 @@
         }
 
         const [fileHash, forensics] = await Promise.all([computeFileHash(file), analyzeSlipVisuals(img)]);
+        const isEn = state.lang === 'en';
+
+        // Strict policy: accept ONLY official Thai Bank transfer slips containing a valid BOT Slip Verify Mini-QR
+        if (forensics.qrStatus !== 'bank_qr_detected' || !forensics.botQr) {
+          state.slipFileMeta = null;
+          e.target.value = '';
+          previewBox.innerHTML = '';
+          previewBox.classList.add('hidden');
+          resetSlipVerification();
+          logActivity('slip_rejected_non_bank', 'payment', `ปฏิเสธไฟล์สลิปที่ไม่ใช่สลิปธนาคาร (${file.name}, ${forensics.qrStatus})`);
+          showToast(
+            forensics.qrStatus === 'invalid_url_qr'
+              ? isEn
+                ? 'Rejected: Uploaded image contains a website URL QR, NOT a bank transfer slip.'
+                : 'ปฏิเสธไฟล์: QR บนภาพเป็นลิงก์เว็บไซต์ ไม่ใช่สลิปโอนเงินจากธนาคาร'
+              : isEn
+                ? 'Rejected: Please attach an official bank transfer e-slip with a valid BOT Mini-QR only.'
+                : 'ปฏิเสธไฟล์: กรุณาแนบไฟล์สลิปการโอนเงินจริงจากธนาคารที่มี BOT Mini-QR เท่านั้น'
+          );
+          return;
+        }
 
         state.slipFileMeta = {
           name: file.name,
@@ -1086,21 +1166,13 @@
           imgEl: img
         };
 
-        const isEn = state.lang === 'en';
         const scoreBadge = forensics.visualPass
           ? `<span class="badge badge-success">${isEn ? `Slip Score ${forensics.score}/100` : `คะแนนคัดกรองสลิป ${forensics.score}/100`}</span>`
           : `<span class="badge badge-accent" style="background:var(--danger-bg);color:var(--danger);">${isEn ? `Low Slip Confidence (${forensics.score}/100)` : `ไม่ผ่านเกณฑ์สลิปเบื้องต้น (${forensics.score}/100)`}</span>`;
 
-        const qrBadge =
-          forensics.qrStatus === 'bank_qr_detected'
-            ? `<span class="badge badge-success" style="margin-left:4px;">${escapeHtml(
-                forensics.botQr?.sendingBankName || (isEn ? 'BOT Bank QR' : 'BOT Mini-QR ธนาคาร')
-              )}</span>`
-            : `<span class="badge" style="margin-left:4px;background:var(--danger-bg);color:var(--danger);">${
-                forensics.qrStatus === 'invalid_url_qr'
-                  ? isEn ? 'Invalid URL QR' : 'QR ลิงก์เว็บ (ไม่ใช่สลิป)'
-                  : isEn ? 'No Bank Mini-QR' : 'ไม่พบ Mini-QR สลิปธนาคาร'
-              }</span>`;
+        const qrBadge = `<span class="badge badge-success" style="margin-left:4px;">${escapeHtml(
+          forensics.botQr.sendingBankName || (isEn ? 'BOT Bank QR' : 'BOT Mini-QR ธนาคาร')
+        )}</span>`;
 
         previewBox.innerHTML = `
           <img src="${compressedUrl}" alt="Slip Preview" />
@@ -1404,22 +1476,25 @@
     const confirmBtn = document.getElementById('finalConfirmOrderBtn');
     const prevBtnText = confirmBtn.textContent;
     confirmBtn.disabled = true;
-    confirmBtn.textContent = state.lang === 'en' ? 'Saving reservation...' : 'กำลังบันทึกข้อมูลสั่งจอง...';
+    confirmBtn.textContent = state.lang === 'en' ? 'Verifying & saving on server...' : 'กำลังตรวจสอบและบันทึกบนเซิร์ฟเวอร์...';
 
-    const randomNum = Math.floor(1000 + Math.random() * 9000);
-    const orderId = `ENG-2570-${randomNum}`;
-    const now = new Date();
-    const timestamp = `${now.toLocaleDateString('th-TH')} ${now.toTimeString().slice(0, 5)}`;
+    if (!window.EngSheetsSync || !window.EngSheetsSync.isConfigured()) {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = prevBtnText;
+      showToast(
+        state.lang === 'en'
+          ? 'Backend server URL is not configured. Cannot issue official Booking ID.'
+          : 'ยังไม่เชื่อมต่อเซิร์ฟเวอร์รับข้อมูล ไม่สามารถออกรหัสใบสั่งจองได้'
+      );
+      return;
+    }
 
     const d = state.pendingDraft;
-    const newOrder = {
-      orderId,
-      studentId: d.studentId,
+    const orderPayload = {
       studentName: d.studentName,
       year: d.studentYear,
       major: d.studentMajor,
       phone: d.studentPhone,
-      contact: d.studentContact,
       deliveryMethod: d.deliveryMethod,
       pickupSlot: d.pickupSlot,
       transferAmount,
@@ -1432,13 +1507,6 @@
       sendingBank: state.slipFileMeta.forensics?.botQr?.sendingBankName || '',
       ocrVerified: Boolean(state.slipLastOcrOk),
       slipScore: state.slipFileMeta.forensics?.score || 0,
-      statusStep: 2,
-      pickedUp: false,
-      pickedUpAt: null,
-      pickedUpBy: null,
-      syncedToSheet: false,
-      createdAt: timestamp,
-      total: grandTotal,
       items: state.cart.map((item) => ({
         productId: item.productId,
         name: item.name,
@@ -1450,35 +1518,67 @@
       }))
     };
 
-    if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
-      try {
-        const res = await window.EngSheetsSync.createOrder(newOrder);
-        if (res && res.duplicateSlip) {
-          confirmBtn.textContent = prevBtnText;
-          resetSlipVerification();
-          showToast(
-            state.lang === 'en'
-              ? 'This slip image was already used in Google Sheet!'
-              : 'สลิปนี้ถูกใช้แล้วในระบบ Google Sheet ไม่สามารถใช้ซ้ำได้'
-          );
-          return;
-        }
-        if (res && res.ok) {
-          newOrder.syncedToSheet = true;
-        }
-      } catch {
-        newOrder.syncedToSheet = false;
-      }
+    let serverRes = null;
+    try {
+      serverRes = await window.EngSheetsSync.createOrder(orderPayload);
+    } catch {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = prevBtnText;
+      showToast(
+        state.lang === 'en'
+          ? 'Could not reach booking server. Please check internet connection and try again.'
+          : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์รับจองได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง'
+      );
+      return;
     }
+
+    if (!serverRes || !serverRes.ok) {
+      confirmBtn.textContent = prevBtnText;
+      if (serverRes && serverRes.outOfOrder) {
+        if (window.__ENG_TIME_SYNC && Number.isFinite(serverRes.serverTimeMs)) {
+          window.__ENG_TIME_SYNC.synced = true;
+          window.__ENG_TIME_SYNC.serverMsAtSync = serverRes.serverTimeMs;
+          window.__ENG_TIME_SYNC.perfAtSync = performance.now();
+        }
+        enforceScheduleLock(true);
+        return;
+      }
+      if (serverRes && serverRes.duplicateSlip) {
+        resetSlipVerification();
+        showToast(
+          state.lang === 'en'
+            ? 'This bank slip or QR transaction was already used!'
+            : 'สลิปหรือรหัสธุรกรรม QR นี้ถูกใช้แล้วในระบบ ไม่สามารถใช้ซ้ำได้'
+        );
+        return;
+      }
+      confirmBtn.disabled = false;
+      showToast((serverRes && serverRes.error) || (state.lang === 'en' ? 'Order validation failed on server.' : 'ข้อมูลการสั่งจองไม่ผ่านการตรวจสอบจากเซิร์ฟเวอร์'));
+      return;
+    }
+
+    const orderId = serverRes.orderId;
+    const timestamp = serverRes.createdAt || new Date().toLocaleString('th-TH');
+    const newOrder = {
+      ...orderPayload,
+      orderId,
+      createdAt: timestamp,
+      total: Number(serverRes.total || grandTotal),
+      statusStep: 2,
+      pickedUp: false,
+      pickedUpAt: null,
+      pickedUpBy: null,
+      syncedToSheet: true
+    };
 
     confirmBtn.textContent = prevBtnText;
 
     state.orders.unshift(newOrder);
-    saveStorage(STORAGE_KEYS.ORDERS, state.orders);
+    saveStorage(STORAGE_KEYS.MY_ORDERS, state.orders.slice(0, 10));
     logActivity(
       'order_confirmed',
       'order',
-      `ยืนยันสั่งจองสำเร็จ ${orderId} (${newOrder.studentId}) ยอด ${newOrder.total} บาท [Sheet:${newOrder.syncedToSheet ? 'OK' : 'Local'}]`,
+      `ยืนยันสั่งจองสำเร็จ ${orderId} ยอด ${newOrder.total} บาท [Server-Verified]`,
       true
     );
 
@@ -1550,9 +1650,8 @@
 
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:0.88rem;margin-bottom:16px;padding:12px;background:var(--bg-page);border-radius:8px;">
         <div><strong>${isEn ? 'Student' : 'ผู้สั่งจอง'}:</strong> ${escapeHtml(order.studentName)}</div>
-        <div><strong>${isEn ? 'Student ID' : 'รหัสนักศึกษา'}:</strong> <span class="mono">${escapeHtml(order.studentId)}</span></div>
-        <div><strong>${isEn ? 'Year / Major' : 'ชั้นปี / สาขา'}:</strong> ${escapeHtml(order.year)} • ${escapeHtml(getMajorLabel(order.major))}</div>
-        <div><strong>${isEn ? 'Phone' : 'เบอร์ติดต่อ'}:</strong> ${escapeHtml(order.phone)}</div>
+        <div><strong>${isEn ? 'Phone' : 'เบอร์ติดต่อ'}:</strong> <span class="mono">${escapeHtml(order.phone || order.phoneMasked || '-')}</span></div>
+        <div style="grid-column:1/-1;"><strong>${isEn ? 'Year / Major' : 'ชั้นปี / สาขา'}:</strong> ${escapeHtml(order.year)} • ${escapeHtml(getMajorLabel(order.major))}</div>
         <div style="grid-column:1/-1;"><strong>${isEn ? 'Delivery' : 'การรับสินค้า'}:</strong> ${escapeHtml(deliveryLabel)}</div>
       </div>
 
@@ -1626,8 +1725,8 @@
       state.lastTrackedOrder = null;
       container.innerHTML = `<p style="color:var(--danger);font-size:0.9rem;">${
         state.lang === 'en'
-          ? 'Please enter a Booking ID or Student ID.'
-          : 'กรุณาระบุรหัสใบจองหรือรหัสนักศึกษาที่ต้องการค้นหา'
+          ? 'Please enter a Booking ID (e.g., ENG-2570-00001-XXXX).'
+          : 'กรุณาระบุรหัสใบจอง (Booking ID เช่น ENG-2570-00001-XXXX) ที่ต้องการค้นหา'
       }</p>`;
       return;
     }
@@ -1635,7 +1734,7 @@
     let found = null;
     if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
       container.innerHTML = `<p style="color:var(--text-muted);font-size:0.9rem;">${
-        state.lang === 'en' ? 'Checking Google Sheet...' : 'กำลังตรวจสอบข้อมูลจาก Google Sheet...'
+        state.lang === 'en' ? 'Checking server records...' : 'กำลังตรวจสอบข้อมูลจากเซิร์ฟเวอร์...'
       }</p>`;
       try {
         const res = await window.EngSheetsSync.trackOrder(query);
@@ -1643,14 +1742,12 @@
           found = res.order;
         }
       } catch {
-        // Fallback to local state.orders
+        // Fallback to session recent orders
       }
     }
 
     if (!found) {
-      found = state.orders.find(
-        (o) => o.orderId.toUpperCase() === query || o.studentId.toUpperCase() === query
-      );
+      found = state.orders.find((o) => String(o.orderId || '').toUpperCase() === query);
     }
 
     if (!found) {
@@ -1660,8 +1757,8 @@
         <div style="padding:18px;border-radius:8px;background:var(--danger-bg);color:var(--danger);font-size:0.9rem;">
           ${
             state.lang === 'en'
-              ? `No booking record found for <strong class="mono">${escapeHtml(queryRaw)}</strong>. Please check your ID or click a sample ID above.`
-              : `ไม่พบข้อมูลใบสั่งจองสำหรับรหัส <strong class="mono">${escapeHtml(queryRaw)}</strong> กรุณาตรวจสอบตัวเลขอีกครั้ง หรือกดรหัสตัวอย่างด้านบนเพื่อทดลอง`
+              ? `No booking record found for <strong class="mono">${escapeHtml(queryRaw)}</strong>. Please verify your exact Booking ID.`
+              : `ไม่พบข้อมูลใบสั่งจองสำหรับรหัส <strong class="mono">${escapeHtml(queryRaw)}</strong> กรุณาตรวจสอบรหัสใบจองให้ครบถ้วน`
           }
         </div>
       `;
@@ -1755,7 +1852,7 @@
             ${pickupBadgeHtml}
           </div>
           <div style="text-align:right;font-size:0.86rem;">
-            <div><strong>${escapeHtml(order.studentName)}</strong> (<span class="mono">${escapeHtml(order.studentId)}</span>)</div>
+            <div><strong>${escapeHtml(order.studentName)}</strong> (${escapeHtml(order.year || '')})</div>
             <div style="color:var(--text-muted);">${escapeHtml(getMajorLabel(order.major))}</div>
           </div>
         </div>
@@ -1854,15 +1951,23 @@
   }
 
   async function syncOrdersFromGoogleSheet(showFeedback = false) {
-    if (!window.EngSheetsSync || !window.EngSheetsSync.isConfigured()) return;
+    if (!window.EngSheetsSync || !window.EngSheetsSync.isConfigured() || !state.adminToken) return;
     try {
       const [ordersRes, invRes] = await Promise.all([
-        window.EngSheetsSync.fetchOrders(),
-        window.EngSheetsSync.fetchInventory().catch(() => null)
+        window.EngSheetsSync.fetchOrders(state.adminToken),
+        window.EngSheetsSync.fetchInventory(state.adminToken).catch(() => null)
       ]);
+      if (ordersRes && ordersRes.unauthorized) {
+        state.adminAuthenticated = false;
+        state.adminToken = '';
+        try { sessionStorage.removeItem(ADMIN_TOKEN_SESSION_KEY); } catch {}
+        document.getElementById('adminDashboardView')?.classList.add('hidden');
+        document.getElementById('adminLoginView')?.classList.remove('hidden');
+        showToast(state.lang === 'en' ? 'Admin session expired. Please sign in again.' : 'เซสชันผู้ดูแลหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+        return;
+      }
       if (ordersRes && ordersRes.ok && Array.isArray(ordersRes.orders)) {
         state.orders = ordersRes.orders;
-        saveStorage(STORAGE_KEYS.ORDERS, state.orders);
       }
       if (invRes && invRes.ok && invRes.stockMap && typeof invRes.stockMap === 'object') {
         if (Object.keys(invRes.stockMap).length > 0) {
@@ -1874,22 +1979,25 @@
       if (showFeedback && ordersRes && ordersRes.ok) {
         showToast(
           state.lang === 'en'
-            ? `Synced ${ordersRes.orders.length} orders & inventory from Google Sheet`
-            : `ซิงก์ข้อมูล ${ordersRes.orders.length} รายการและสต๊อกสินค้าจาก Google Sheet แล้ว`
+            ? `Synced ${ordersRes.orders.length} orders & inventory from server`
+            : `ซิงก์ข้อมูล ${ordersRes.orders.length} รายการและสต๊อกสินค้าจากระบบหลังบ้านแล้ว`
         );
       }
     } catch {
       if (showFeedback) {
         showToast(
           state.lang === 'en'
-            ? 'Failed to sync from Google Sheet'
-            : 'ไม่สามารถดึงข้อมูลจาก Google Sheet ได้'
+            ? 'Failed to sync from backend server'
+            : 'ไม่สามารถดึงข้อมูลจากระบบหลังบ้านได้'
         );
       }
     }
   }
 
   function openAdminModal() {
+    if (state.adminToken && !state.adminAuthenticated) {
+      state.adminAuthenticated = true;
+    }
     document.getElementById('adminLoginView').classList.toggle('hidden', state.adminAuthenticated);
     document.getElementById('adminDashboardView').classList.toggle('hidden', !state.adminAuthenticated);
     if (state.adminAuthenticated) {
@@ -1907,25 +2015,64 @@
   async function handleAdminLogin(e) {
     e.preventDefault();
     const pwd = document.getElementById('adminPasswordInput').value;
-    const digest = await sha256Hex(pwd);
-    if (digest === ADMIN_CONFIG.passwordSha256) {
-      state.adminAuthenticated = true;
-      document.getElementById('adminLoginView').classList.add('hidden');
-      document.getElementById('adminDashboardView').classList.remove('hidden');
-      renderAdminDashboard();
-      syncOrdersFromGoogleSheet(false);
-      logActivity('admin_login', 'admin', 'ผู้ดูแลระบบเข้าสู่ระบบสำเร็จ', true);
+    if (!pwd) return;
+    if (!window.EngSheetsSync || !window.EngSheetsSync.isConfigured()) {
+      showToast(state.lang === 'en' ? 'Backend Web App URL is not configured.' : 'ยังไม่ได้ตั้งค่า Backend Web App URL');
+      return;
+    }
+
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const prevLbl = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = state.lang === 'en' ? 'Verifying...' : 'กำลังตรวจสอบสิทธิ์...';
+    }
+
+    try {
+      const digest = await sha256Hex(pwd);
+      const res = await window.EngSheetsSync.adminLogin(digest);
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevLbl;
+      }
+
+      if (res && res.ok && res.token) {
+        state.adminAuthenticated = true;
+        state.adminToken = res.token;
+        try { sessionStorage.setItem(ADMIN_TOKEN_SESSION_KEY, res.token); } catch {}
+        document.getElementById('adminLoginView').classList.add('hidden');
+        document.getElementById('adminDashboardView').classList.remove('hidden');
+        renderAdminDashboard();
+        await syncOrdersFromGoogleSheet(false);
+        logActivity('admin_login', 'admin', 'ผู้ดูแลระบบยืนยันสิทธิ์ผ่านเซิร์ฟเวอร์สำเร็จ', true);
+        showToast(
+          state.lang === 'en'
+            ? 'Signed in as Faculty Administrator'
+            : 'เข้าสู่ระบบผู้ดูแลระบบเรียบร้อยแล้ว'
+        );
+      } else if (res && res.notConfiguredSecurity) {
+        showToast(
+          state.lang === 'en'
+            ? 'Run setupSecurityConfig() in Google Apps Script first to initialize admin credentials.'
+            : 'โปรดเรียกฟังก์ชัน setupSecurityConfig() ใน Apps Script เพื่อตั้งรหัสผ่านแอดมินฝั่งเซิร์ฟเวอร์ก่อนใช้งาน'
+        );
+      } else {
+        logActivity('admin_login_failed', 'admin', 'กรอกรหัสผ่านผู้ดูแลระบบไม่ถูกต้อง');
+        showToast(
+          state.lang === 'en' ? 'Incorrect administrator password' : 'รหัสผ่านผู้ดูแลระบบไม่ถูกต้อง'
+        );
+        document.getElementById('adminPasswordInput').select();
+      }
+    } catch {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevLbl;
+      }
       showToast(
         state.lang === 'en'
-          ? 'Signed in as Faculty Administrator'
-          : 'เข้าสู่ระบบผู้ดูแลระบบเรียบร้อยแล้ว'
+          ? 'Could not reach authentication server'
+          : 'ไม่สามารถเชื่อมต่อระบบยืนยันสิทธิ์หลังบ้านได้'
       );
-    } else {
-      logActivity('admin_login_failed', 'admin', 'กรอกรหัสผ่านผู้ดูแลระบบไม่ถูกต้อง');
-      showToast(
-        state.lang === 'en' ? 'Incorrect administrator password' : 'รหัสผ่านผู้ดูแลระบบไม่ถูกต้อง'
-      );
-      document.getElementById('adminPasswordInput').select();
     }
   }
 
@@ -2123,7 +2270,7 @@
             <td class="mono"><strong>${escapeHtml(o.orderId)}</strong>${scoreTag}</td>
             <td>
               <div>${escapeHtml(o.studentName)}</div>
-              <div class="mono" style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(o.studentId)}</div>
+              <div class="mono" style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(o.phone || o.phoneMasked || '-')}</div>
             </td>
             <td style="font-size:0.8rem;">${escapeHtml(itemsText)}</td>
             <td class="mono">${formatBaht(o.total)}</td>
@@ -2163,21 +2310,22 @@
         <button type="button" id="adminLogoutBtn" class="btn btn-outline btn-sm">${escapeHtml(t('adminLogoutBtn'))}</button>
       </div>
 
-      <!-- 0. Google Sheet Integration Config -->
+      <!-- 0. Backend Security & Connection Status -->
       <div class="admin-section no-print">
         <div class="admin-section-header">
           <div>
             <h4 style="color:var(--secondary);">
-              ${isEn ? 'Google Sheet Auto-Storage' : 'การเชื่อมต่อฐานข้อมูล Google Sheet อัตโนมัติ'}
-              <span class="badge ${sheetConnected ? 'badge-success' : 'badge-accent'}" style="margin-left:6px;">
-                ${sheetConnected ? (isEn ? 'Connected' : 'เชื่อมต่อแล้ว') : isEn ? 'Local Backup Only' : 'โหมดสำรองในเครื่อง'}
+              ${isEn ? 'Backend Connection & Session Security' : 'การเชื่อมต่อระบบหลังบ้าน (Authenticated Session)'}
+              <span class="badge ${sheetConnected && state.adminToken ? 'badge-success' : 'badge-accent'}" style="margin-left:6px;">
+                ${sheetConnected && state.adminToken ? (isEn ? 'Authenticated' : 'ยืนยันสิทธิ์แล้ว') : isEn ? 'Local Only' : 'โหมดในเครื่อง'}
               </span>
             </h4>
             <p style="font-size:0.8rem;color:var(--text-muted);">
-              Sheet ID: <span class="mono">${escapeHtml(GOOGLE_SHEET_CONFIG.spreadsheetId)}</span> •
-              <a href="${escapeHtml(GOOGLE_SHEET_CONFIG.spreadsheetUrl)}" target="_blank" rel="noopener" style="color:var(--primary);text-decoration:underline;">
-                ${isEn ? 'Open Google Sheet' : 'เปิดดู Google Sheet'}
-              </a>
+              ${
+                isEn
+                  ? 'Database IDs and credentials are protected server-side via Apps Script ScriptProperties & token authentication.'
+                  : 'รหัสฐานข้อมูลและรหัสผ่านถูกจัดเก็บฝั่งเซิร์ฟเวอร์ (Apps Script ScriptProperties) และป้องกันสิทธิ์ด้วย Session Token'
+              }
             </p>
           </div>
           ${
@@ -2262,11 +2410,11 @@
         <div class="admin-section-header">
           <div>
             <h4 style="color:var(--secondary);">${isEn ? '2. Pickup Verification & System Deduction' : '2. ตรวจสอบรหัสสั่งจองเพื่อขอเบิกของและตัดระบบ'}</h4>
-            <p style="font-size:0.8rem;color:var(--text-muted);">${isEn ? 'Enter Booking ID (e.g. ENG-2570-0101) or Student ID presented by the student to verify items and deduct.' : 'กรอกรหัสสั่งจอง (เช่น ENG-2570-0101) หรือรหัสนักศึกษาที่ผู้มารับยื่นเพื่อตรวจสอบรายการและกดตัดระบบ'}</p>
+            <p style="font-size:0.8rem;color:var(--text-muted);">${isEn ? 'Enter Booking ID (e.g. ENG-2570-00001-XXXX) presented by the recipient to verify items and deduct.' : 'กรอกรหัสสั่งจอง (Booking ID เช่น ENG-2570-00001-XXXX) ที่ผู้มารับยื่นเพื่อตรวจสอบรายการและกดตัดระบบ'}</p>
           </div>
         </div>
         <form id="adminPickupForm" class="track-search-bar" style="margin-bottom:12px;">
-          <input type="text" id="adminPickupQuery" class="form-control mono" placeholder="${isEn ? 'Enter Booking ID or Student ID...' : 'ระบุรหัสใบสั่งจอง หรือ รหัสนักศึกษา...'}" value="${escapeHtml(selectedOrder ? selectedOrder.orderId : '')}" />
+          <input type="text" id="adminPickupQuery" class="form-control mono" placeholder="${isEn ? 'Enter Booking ID...' : 'ระบุรหัสใบสั่งจอง (Booking ID)...'}" value="${escapeHtml(selectedOrder ? selectedOrder.orderId : '')}" />
           <button type="submit" class="btn btn-accent">${isEn ? 'Lookup Order' : 'ตรวจสอบใบจอง'}</button>
         </form>
         <div id="adminPickupResult">
@@ -2457,7 +2605,7 @@
       return `
         <div style="padding:14px;border-radius:8px;background:var(--success-bg);border:1px solid #10b981;font-size:0.88rem;">
           <strong style="color:#065f46;">✓ ${isEn ? 'Already Picked Up & Deducted' : 'ใบสั่งจองนี้เบิกของและตัดระบบแล้ว'}</strong>
-          <div style="margin-top:4px;"><strong>${escapeHtml(order.orderId)}</strong> • ${escapeHtml(order.studentName)} (<span class="mono">${escapeHtml(order.studentId)}</span>)</div>
+          <div style="margin-top:4px;"><strong>${escapeHtml(order.orderId)}</strong> • ${escapeHtml(order.studentName)} (<span class="mono">${escapeHtml(order.phone || order.phoneMasked || '-')}</span>)</div>
           <div>${isEn ? 'Deducted at' : 'วันเวลาที่ตัดระบบ'}: <span class="mono">${escapeHtml(order.pickedUpAt || '-')}</span></div>
           <ul style="padding-left:18px;margin-top:6px;">${itemsHtml}</ul>
         </div>
@@ -2469,7 +2617,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
           <div>
             <strong class="mono" style="font-size:1.05rem;color:var(--primary);">${escapeHtml(order.orderId)}</strong>
-            <span> • ${escapeHtml(order.studentName)} (<span class="mono">${escapeHtml(order.studentId)}</span>)</span>
+            <span> • ${escapeHtml(order.studentName)} (<span class="mono">${escapeHtml(order.phone || order.phoneMasked || '-')}</span>)</span>
           </div>
           <span class="badge badge-accent">${isEn ? `Paid ${formatBaht(order.total)}` : `ชำระแล้ว ${formatBaht(order.total)}`}</span>
         </div>
@@ -2492,19 +2640,18 @@
     order.pickedUpBy = ADMIN_CONFIG.roleTitleTh;
     order.statusStep = 4;
 
-    saveStorage(STORAGE_KEYS.ORDERS, state.orders);
-    logActivity('admin_pickup_deduct', 'admin', `ตัดระบบเบิกสินค้า ${order.orderId} (${order.studentId})`, true);
+    logActivity('admin_pickup_deduct', 'admin', `ตัดระบบเบิกสินค้า ${order.orderId}`, true);
     state.adminSelectedOrderId = order.orderId;
     if (state.lastTrackedOrder && state.lastTrackedOrder.orderId === order.orderId) {
       renderTrackingResult(order);
     }
     renderAdminDashboard();
 
-    if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
+    if (window.EngSheetsSync && window.EngSheetsSync.isConfigured() && state.adminToken) {
       try {
-        await window.EngSheetsSync.deductPickup(order.orderId, ts, order.pickedUpBy);
+        await window.EngSheetsSync.deductPickup(order.orderId, ts, order.pickedUpBy, state.adminToken);
       } catch {
-        // Local deduction already saved
+        // Error syncing pickup deduction
       }
     }
 
@@ -2521,8 +2668,14 @@
 
     document.getElementById('adminLogoutBtn')?.addEventListener('click', () => {
       logActivity('admin_logout', 'admin', 'ผู้ดูแลระบบออกจากระบบ', true);
+      if (state.adminToken) {
+        window.EngSheetsSync?.adminLogout?.(state.adminToken).catch(() => {});
+      }
       state.adminAuthenticated = false;
+      state.adminToken = '';
       state.adminSelectedOrderId = null;
+      state.orders = loadStorage(STORAGE_KEYS.MY_ORDERS, []);
+      try { sessionStorage.removeItem(ADMIN_TOKEN_SESSION_KEY); } catch {}
       document.getElementById('adminDashboardView').classList.add('hidden');
       document.getElementById('adminLoginView').classList.remove('hidden');
       document.getElementById('adminPasswordInput').value = '';
@@ -2546,7 +2699,7 @@
       );
       renderAdminDashboard();
 
-      if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
+      if (window.EngSheetsSync && window.EngSheetsSync.isConfigured() && state.adminToken) {
         try {
           await window.EngSheetsSync.saveInventory(
             report.map((r) => ({
@@ -2555,7 +2708,8 @@
               productName: r.nameTh,
               size: r.size,
               preparedStock: r.preparedStock
-            }))
+            })),
+            state.adminToken
           );
         } catch {
           // Saved locally in localStorage
@@ -2624,7 +2778,6 @@
         o.orderId,
         o.createdAt,
         o.studentName,
-        o.studentId,
         o.year,
         getMajorLabel(o.major),
         o.phone,
@@ -2636,7 +2789,7 @@
       ]);
       downloadCsv(
         'ruts-eng-all-orders.csv',
-        ['รหัสใบจอง', 'วันที่จอง', 'ชื่อ-นามสกุล', 'รหัสนักศึกษา', 'ชั้นปี', 'หลักสูตร', 'เบอร์โทร', 'รายการสินค้า', 'ยอดรวม(บาท)', 'อ้างอิงสลิป', 'สถานะเบิกของ', 'เวลาที่ตัดระบบ'],
+        ['รหัสใบจอง', 'วันที่จอง', 'ชื่อ-นามสกุล', 'ชั้นปี', 'หลักสูตร', 'เบอร์โทร', 'รายการสินค้า', 'ยอดรวม(บาท)', 'อ้างอิงสลิป', 'สถานะเบิกของ', 'เวลาที่ตัดระบบ'],
         rows
       );
       logActivity('admin_export_orders_csv', 'admin', `ดาวน์โหลดใบสั่งจองทั้งหมด CSV (${state.orders.length} รายการ)`);
@@ -2670,9 +2823,9 @@
     });
 
     document.getElementById('adminSyncChatLogsBtn')?.addEventListener('click', async () => {
-      if (!window.EngSheetsSync || !window.EngSheetsSync.isConfigured()) return;
+      if (!window.EngSheetsSync || !window.EngSheetsSync.isConfigured() || !state.adminToken) return;
       try {
-        const res = await window.EngSheetsSync.fetchChatLogs();
+        const res = await window.EngSheetsSync.fetchChatLogs(state.adminToken);
         if (res && res.ok && Array.isArray(res.chatLogs)) {
           window.EngChatbot?.setLogs?.(res.chatLogs);
           logActivity('admin_sync_chat_sheet', 'admin', `ซิงก์ ChatLogs จาก Google Sheet (${res.chatLogs.length} รายการ)`);
@@ -2698,9 +2851,7 @@
       e.preventDefault();
       const q = document.getElementById('adminPickupQuery').value.trim().toUpperCase();
       if (!q) return;
-      const found = state.orders.find(
-        (o) => o.orderId.toUpperCase() === q || o.studentId.toUpperCase() === q
-      );
+      const found = state.orders.find((o) => String(o.orderId || '').toUpperCase() === q);
       logActivity(
         'admin_pickup_lookup',
         'admin',
@@ -2778,9 +2929,9 @@
     });
 
     document.getElementById('adminSyncActivityLogsBtn')?.addEventListener('click', async () => {
-      if (!window.EngSheetsSync || !window.EngSheetsSync.isConfigured()) return;
+      if (!window.EngSheetsSync || !window.EngSheetsSync.isConfigured() || !state.adminToken) return;
       try {
-        const res = await window.EngSheetsSync.fetchActivityLogs();
+        const res = await window.EngSheetsSync.fetchActivityLogs(state.adminToken);
         if (res && res.ok && Array.isArray(res.activityLogs)) {
           const existing = window.EngActivityLog?.getLogs ? window.EngActivityLog.getLogs() : [];
           const seen = new Set();
@@ -2841,7 +2992,7 @@
         return;
       }
       try {
-        const res = await window.EngSheetsSync.pingAndSetup();
+        const res = await window.EngSheetsSync.pingAndSetup(state.adminToken);
         if (res && res.ok) {
           showToast(
             state.lang === 'en'
@@ -2992,11 +3143,10 @@
         const order = state.orders.find((o) => o.orderId === oid);
         if (order && !order.pickedUp) {
           order.statusStep = 4;
-          saveStorage(STORAGE_KEYS.ORDERS, state.orders);
           logActivity('admin_mark_ready', 'admin', `อัปเดตสถานะพร้อมรับสินค้า ${oid}`);
           renderAdminDashboard();
-          if (window.EngSheetsSync && window.EngSheetsSync.isConfigured()) {
-            window.EngSheetsSync.updateStatus(oid, 4).catch(() => {});
+          if (window.EngSheetsSync && window.EngSheetsSync.isConfigured() && state.adminToken) {
+            window.EngSheetsSync.updateStatus(oid, 4, state.adminToken).catch(() => {});
           }
           showToast(state.lang === 'en' ? `Order ${oid} marked Ready for Pickup` : `อัปเดต ${oid} เป็นพร้อมรับสินค้าแล้ว`);
         }
@@ -3056,6 +3206,16 @@
       });
     });
 
+    const phoneInput = document.getElementById('studentPhone');
+    if (phoneInput) {
+      phoneInput.addEventListener('input', () => {
+        const digitsOnly = phoneInput.value.replace(/\D/g, '').slice(0, 10);
+        if (phoneInput.value !== digitsOnly) {
+          phoneInput.value = digitsOnly;
+        }
+      });
+    }
+
     document.getElementById('checkoutForm').addEventListener('submit', handleStep1Submit);
     document.getElementById('backToStep1Btn').addEventListener('click', () => {
       logActivity('checkout_back_step1', 'order', 'ย้อนกลับไปแก้ไขข้อมูลผู้จอง');
@@ -3114,9 +3274,9 @@
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') enforceScheduleLock(true);
+      if (document.visibilityState === 'visible') syncAuthoritativeTime();
     });
-    window.addEventListener('focus', () => enforceScheduleLock(true));
+    window.addEventListener('focus', () => syncAuthoritativeTime());
   }
 
   // ---------- Initialize App ----------
@@ -3133,7 +3293,7 @@
       window.EngChatbot.init();
     }
     enforceScheduleLock(false);
-    scheduleAutoCloseAtCutoff();
+    syncAuthoritativeTime();
     if (state.systemClosed) {
       logActivity('page_view_out_of_order', 'system', 'เปิดหน้าระบบหลังปิดรอบ 1/2570 (OUT OF ORDER)');
     } else {

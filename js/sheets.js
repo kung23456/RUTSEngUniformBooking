@@ -1,13 +1,13 @@
 /**
  * Google Sheets Web App Client (via Google Apps Script)
- * เชื่อมต่อ Google Sheet ID: 1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw
+ * เชื่อมต่อระบบหลังบ้านอย่างปลอดภัย (Server Time + Admin Session Token)
  */
 
 (() => {
   'use strict';
 
   const SHEET_URL_STORAGE_KEY = 'eng_gear_gsheet_url_v1';
-  const REQUEST_TIMEOUT_MS = 12000;
+  const REQUEST_TIMEOUT_MS = 15000;
 
   function getAppsScriptUrl() {
     try {
@@ -51,25 +51,33 @@
     }
   }
 
-  async function pingAndSetup() {
-    const url = getAppsScriptUrl();
-    if (!url) return { ok: false, error: 'Missing Web App URL' };
-    const sep = url.includes('?') ? '&' : '?';
-    return requestWithTimeout(`${url}${sep}action=ping`, { method: 'GET' });
-  }
-
-  async function fetchOrders() {
+  async function fetchServerTime() {
     const url = getAppsScriptUrl();
     if (!isConfigured()) return { ok: false, skipped: true };
     const sep = url.includes('?') ? '&' : '?';
-    return requestWithTimeout(`${url}${sep}action=list`, { method: 'GET' });
+    return requestWithTimeout(`${url}${sep}action=serverTime`, { method: 'GET', cache: 'no-store' });
+  }
+
+  async function pingAndSetup(adminToken = '') {
+    const url = getAppsScriptUrl();
+    if (!url) return { ok: false, error: 'Missing Web App URL' };
+    const sep = url.includes('?') ? '&' : '?';
+    const tokenPart = adminToken ? `&adminToken=${encodeURIComponent(adminToken)}` : '';
+    return requestWithTimeout(`${url}${sep}action=ping${tokenPart}`, { method: 'GET', cache: 'no-store' });
+  }
+
+  async function fetchOrders(adminToken) {
+    const url = getAppsScriptUrl();
+    if (!isConfigured() || !adminToken) return { ok: false, unauthorized: true };
+    const sep = url.includes('?') ? '&' : '?';
+    return requestWithTimeout(`${url}${sep}action=list&adminToken=${encodeURIComponent(adminToken)}`, { method: 'GET', cache: 'no-store' });
   }
 
   async function trackOrder(query) {
     const url = getAppsScriptUrl();
     if (!isConfigured()) return { ok: false, skipped: true };
     const sep = url.includes('?') ? '&' : '?';
-    return requestWithTimeout(`${url}${sep}action=track&query=${encodeURIComponent(query)}`, { method: 'GET' });
+    return requestWithTimeout(`${url}${sep}action=track&query=${encodeURIComponent(query)}`, { method: 'GET', cache: 'no-store' });
   }
 
   async function checkSlipHash(hash, transRef = '') {
@@ -77,28 +85,28 @@
     if (!isConfigured() || (!hash && !transRef)) return { ok: false, skipped: true };
     const sep = url.includes('?') ? '&' : '?';
     const refPart = transRef ? `&ref=${encodeURIComponent(transRef)}` : '';
-    return requestWithTimeout(`${url}${sep}action=checkSlip&hash=${encodeURIComponent(hash || '')}${refPart}`, { method: 'GET' });
+    return requestWithTimeout(`${url}${sep}action=checkSlip&hash=${encodeURIComponent(hash || '')}${refPart}`, { method: 'GET', cache: 'no-store' });
   }
 
-  async function fetchChatLogs() {
+  async function fetchChatLogs(adminToken) {
     const url = getAppsScriptUrl();
-    if (!isConfigured()) return { ok: false, skipped: true };
+    if (!isConfigured() || !adminToken) return { ok: false, unauthorized: true };
     const sep = url.includes('?') ? '&' : '?';
-    return requestWithTimeout(`${url}${sep}action=chatLogs`, { method: 'GET' });
+    return requestWithTimeout(`${url}${sep}action=chatLogs&adminToken=${encodeURIComponent(adminToken)}`, { method: 'GET', cache: 'no-store' });
   }
 
-  async function fetchInventory() {
+  async function fetchInventory(adminToken) {
     const url = getAppsScriptUrl();
-    if (!isConfigured()) return { ok: false, skipped: true };
+    if (!isConfigured() || !adminToken) return { ok: false, unauthorized: true };
     const sep = url.includes('?') ? '&' : '?';
-    return requestWithTimeout(`${url}${sep}action=inventory`, { method: 'GET' });
+    return requestWithTimeout(`${url}${sep}action=inventory&adminToken=${encodeURIComponent(adminToken)}`, { method: 'GET', cache: 'no-store' });
   }
 
-  async function fetchActivityLogs() {
+  async function fetchActivityLogs(adminToken) {
     const url = getAppsScriptUrl();
-    if (!isConfigured()) return { ok: false, skipped: true };
+    if (!isConfigured() || !adminToken) return { ok: false, unauthorized: true };
     const sep = url.includes('?') ? '&' : '?';
-    return requestWithTimeout(`${url}${sep}action=activityLogs`, { method: 'GET' });
+    return requestWithTimeout(`${url}${sep}action=activityLogs&adminToken=${encodeURIComponent(adminToken)}`, { method: 'GET', cache: 'no-store' });
   }
 
   async function postAction(payload) {
@@ -115,14 +123,17 @@
     getAppsScriptUrl,
     setAppsScriptUrl,
     isConfigured,
+    fetchServerTime,
     pingAndSetup,
+    adminLogin: (passwordHash) => postAction({ action: 'adminLogin', passwordHash }),
+    adminLogout: (adminToken) => postAction({ action: 'adminLogout', adminToken }),
     fetchOrders,
     trackOrder,
     checkSlipHash,
     fetchChatLogs,
     fetchInventory,
     fetchActivityLogs,
-    saveInventory: (items) => postAction({ action: 'saveInventory', items }),
+    saveInventory: (items, adminToken) => postAction({ action: 'saveInventory', items, adminToken }),
     logChat: (entry) => postAction({ action: 'logChat', entry }),
     logActivities: (entries, keepalive = false) => {
       const url = getAppsScriptUrl();
@@ -140,8 +151,8 @@
       return postAction({ action: 'logActivities', entries });
     },
     createOrder: (order) => postAction({ action: 'createOrder', order }),
-    updateStatus: (orderId, statusStep) => postAction({ action: 'updateStatus', orderId, statusStep }),
-    deductPickup: (orderId, pickedUpAt, pickedUpBy) =>
-      postAction({ action: 'deductPickup', orderId, pickedUpAt, pickedUpBy })
+    updateStatus: (orderId, statusStep, adminToken) => postAction({ action: 'updateStatus', orderId, statusStep, adminToken }),
+    deductPickup: (orderId, pickedUpAt, pickedUpBy, adminToken) =>
+      postAction({ action: 'deductPickup', orderId, pickedUpAt, pickedUpBy, adminToken })
   };
 })();

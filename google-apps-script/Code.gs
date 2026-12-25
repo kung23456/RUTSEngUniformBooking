@@ -1,31 +1,47 @@
 /**
- * Google Apps Script Web App Backend
- * ระบบเก็บข้อมูลอัตโนมัติผ่าน Google Sheet ID: 1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw
+ * Google Apps Script Web App Backend (Hardened Security, PDPA, Concurrency Lock & Sequential IDs)
  * ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย
  *
- * วิธีติดตั้ง (ใช้เวลา ~1 นาที):
- * 1. เปิด Google Sheet: https://docs.google.com/spreadsheets/d/1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw/edit
- * 2. ไปที่เมนู Extensions (ส่วนขยาย) > Apps Script
- * 3. วางโค้ดไฟล์นี้ทั้งหมดลงใน Code.gs แล้วกดบันทึก (Ctrl+S)
- * 4. กด Deploy > New deployment > เลือก Type: Web app
- *    - Execute as: Me
- *    - Who has access: Anyone
- * 5. คัดลอก Web App URL มาใส่ในหน้า "ผู้ดูแลระบบ > ตั้งค่าการเชื่อมต่อ Google Sheet" (หรือใน js/data.js)
+ * วิธีตั้งค่าความปลอดภัยก่อนใช้งานจริง:
+ * 1. ตั้งค่า Google Sheet ไฟล์นี้เป็น Private (จำกัดสิทธิ์เฉพาะผู้ดูแล ห้ามเปิด Anyone with link)
+ * 2. วางโค้ดไฟล์นี้ทั้งหมดลงใน Extensions > Apps Script > Code.gs แล้วบันทึก
+ * 3. ใน Apps Script Editor เลือกฟังก์ชัน `setAdminPassword` หรือตั้ง Script Properties เอง:
+ *    - `SPREADSHEET_ID`: รหัส Spreadsheet ของคณะ
+ *    - `ADMIN_PASSWORD_SHA256`: ค่า SHA-256 Hash ของรหัสผ่านผู้ดูแลระบบ (หรือเรียก setupSecurity('รหัสผ่านของคณะ') ครั้งเดียวแล้วลบอาร์กิวเมนต์ออก)
+ * 4. กด Deploy > Manage deployments > Edit > Version: New version > Deploy (Execute as: Me, Who has access: Anyone)
  */
 
-const SPREADSHEET_ID = '1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw';
-const BOOKING_CLOSE_AT_ISO = '2027-01-31T00:00:00+07:00';
+const BOOKING_CLOSE_AT_ISO = '2027-03-01T00:00:00+07:00'; // สิ้นสุดวันที่ 28 กุมภาพันธ์ 2570 เวลา 24.00 น. (UTC+7)
+const SHIPPING_FEE_SERVER = 60;
+const ADMIN_SESSION_TTL_SEC = 7200;
+
+// ราคาสินค้าฝั่งเซิร์ฟเวอร์ (ป้องกันการปลอมแปลงราคาจากฝั่ง Client)
+const CATALOG_PRICE_TABLE = {
+  'eng-shop-shirt': {
+    S: 380,
+    M: 380,
+    L: 380,
+    XL: 380,
+    '2XL': 400,
+    '3XL': 400,
+    '4XL': 400,
+    '5XL': 400,
+    '6XL': 400
+  },
+  'eng-faculty-activity-shirt': { default: 250 },
+  'uni-activity-shirt': { default: 250 },
+  'male-student-kit': { default: 260 },
+  'female-student-kit': { default: 130 }
+};
 
 const SHEET_SCHEMA = {
   Orders: [
     'orderId',
     'createdAt',
-    'studentId',
     'studentName',
     'year',
     'major',
     'phone',
-    'contact',
     'deliveryMethod',
     'pickupSlot',
     'itemsSummary',
@@ -47,7 +63,6 @@ const SHEET_SCHEMA = {
   OrderItems: [
     'orderId',
     'createdAt',
-    'studentId',
     'studentName',
     'productId',
     'productName',
@@ -103,21 +118,91 @@ const SHEET_SCHEMA = {
   ]
 };
 
-function getSpreadsheet() {
-  return SpreadsheetApp.openById(SPREADSHEET_ID);
+/**
+ * เรียกใช้ฟังก์ชันนี้ครั้งเดียวจากหน้า Apps Script Editor เพื่อบันทึกรหัส Spreadsheet และ Hash รหัสผ่านผู้ดูแลระบบลง ScriptProperties
+ * โดยไม่เก็บรหัสผ่านจริงหรือ Hash ไว้ในโค้ดสาธารณะบน GitHub
+ */
+function setupSecurityConfig(spreadsheetId, plainAdminPassword) {
+  const props = PropertiesService.getScriptProperties();
+  if (spreadsheetId) {
+    props.setProperty('SPREADSHEET_ID', String(spreadsheetId).trim());
+  }
+  if (plainAdminPassword) {
+    props.setProperty('ADMIN_PASSWORD_SHA256', sha256HexServer(String(plainAdminPassword)));
+  }
+  Logger.log('Security configuration saved cleanly to ScriptProperties.');
 }
 
-/**
- * ออกแบบและสร้างชีตพร้อมหัวตารางและรูปแบบอัตโนมัติหากยังไม่มี
- */
+function getSpreadsheetId() {
+  const fromProps = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if (fromProps && fromProps.trim()) return fromProps.trim();
+  const active = SpreadsheetApp.getActiveSpreadsheet();
+  if (active) return active.getId();
+  throw new Error('SPREADSHEET_ID is not configured in ScriptProperties.');
+}
+
+function getAdminPasswordSha256() {
+  return String(PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD_SHA256') || '').trim().toLowerCase();
+}
+
+function sha256HexServer(text) {
+  const raw = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text || ''), Utilities.Charset.UTF_8);
+  return raw
+    .map(function (b) {
+      const v = b < 0 ? b + 256 : b;
+      return (v < 16 ? '0' : '') + v.toString(16);
+    })
+    .join('');
+}
+
+function constantTimeEqual(a, b) {
+  const sa = String(a || '');
+  const sb = String(b || '');
+  if (!sa || sa.length !== sb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < sa.length; i++) {
+    diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function issueAdminSessionToken() {
+  const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+  CacheService.getScriptCache().put('ADMIN_TOKEN_' + token, '1', ADMIN_SESSION_TTL_SEC);
+  return token;
+}
+
+function verifyAdminToken(token) {
+  const clean = String(token || '').trim();
+  if (!clean || clean.length < 24) return false;
+  const cache = CacheService.getScriptCache();
+  const ok = cache.get('ADMIN_TOKEN_' + clean) === '1';
+  if (ok) {
+    // Slide session expiration cleanly while active
+    cache.put('ADMIN_TOKEN_' + clean, '1', ADMIN_SESSION_TTL_SEC);
+  }
+  return ok;
+}
+
+function revokeAdminToken(token) {
+  const clean = String(token || '').trim();
+  if (clean) {
+    CacheService.getScriptCache().remove('ADMIN_TOKEN_' + clean);
+  }
+}
+
+function isServerClosed() {
+  const closeAtMs = Date.parse(BOOKING_CLOSE_AT_ISO);
+  return !isNaN(closeAtMs) && new Date().getTime() >= closeAtMs;
+}
+
 function setupSheetsIfNeeded() {
-  const ss = getSpreadsheet();
+  const ss = SpreadsheetApp.openById(getSpreadsheetId());
   const createdSheets = [];
 
   Object.keys(SHEET_SCHEMA).forEach(function (sheetName) {
-    let sheet = ss.getSheetByName(sheetName);
     const headers = SHEET_SCHEMA[sheetName];
-
+    let sheet = ss.getSheetByName(sheetName);
     if (!sheet) {
       sheet = ss.insertSheet(sheetName);
       createdSheets.push(sheetName);
@@ -127,32 +212,25 @@ function setupSheetsIfNeeded() {
       sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
       sheet.setFrozenRows(1);
       const headerRange = sheet.getRange(1, 1, 1, headers.length);
-      headerRange
-        .setBackground('#881337')
-        .setFontColor('#FFFFFF')
-        .setFontWeight('bold')
-        .setHorizontalAlignment('center');
-      sheet.autoResizeColumns(1, headers.length);
+      headerRange.setBackground('#881337');
+      headerRange.setFontColor('#ffffff');
+      headerRange.setFontWeight('bold');
     } else {
-      const existingLastCol = sheet.getLastColumn();
-      const existingHeaders = sheet.getRange(1, 1, 1, existingLastCol).getValues()[0];
-      const missing = headers.filter(function (h) {
-        return existingHeaders.indexOf(h) === -1;
+      const existingHeaders = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+      headers.forEach(function (colName) {
+        if (existingHeaders.indexOf(colName) === -1) {
+          const newColIdx = sheet.getLastColumn() + 1;
+          const cell = sheet.getRange(1, newColIdx);
+          cell.setValue(colName);
+          cell.setBackground('#881337');
+          cell.setFontColor('#ffffff');
+          cell.setFontWeight('bold');
+          existingHeaders.push(colName);
+        }
       });
-      if (missing.length > 0) {
-        const startCol = existingLastCol + 1;
-        sheet.getRange(1, startCol, 1, missing.length).setValues([missing]);
-        sheet
-          .getRange(1, startCol, 1, missing.length)
-          .setBackground('#881337')
-          .setFontColor('#FFFFFF')
-          .setFontWeight('bold')
-          .setHorizontalAlignment('center');
-      }
     }
   });
 
-  // ลบ Sheet1 เริ่มต้นที่ว่างเปล่าออกหากสร้างชีตระบบครบแล้ว
   const defaultSheet = ss.getSheetByName('Sheet1') || ss.getSheetByName('แผ่น1');
   if (defaultSheet && ss.getSheets().length > 3 && defaultSheet.getLastRow() === 0) {
     ss.deleteSheet(defaultSheet);
@@ -163,6 +241,12 @@ function setupSheetsIfNeeded() {
 
 function jsonResponse(payload) {
   return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function maskPhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length < 7) return '***';
+  return digits.slice(0, 2) + 'X-XXX-' + digits.slice(-4);
 }
 
 function readAllOrders(ss) {
@@ -191,12 +275,10 @@ function readAllOrders(ss) {
     orders.push({
       orderId: String(row[idx.orderId] || ''),
       createdAt: String(row[idx.createdAt] || ''),
-      studentId: String(row[idx.studentId] || ''),
       studentName: String(row[idx.studentName] || ''),
       year: String(row[idx.year] || ''),
       major: String(row[idx.major] || ''),
-      phone: String(row[idx.phone] || ''),
-      contact: String(row[idx.contact] || ''),
+      phone: idx.phone !== undefined ? String(row[idx.phone] || '') : '',
       deliveryMethod: String(row[idx.deliveryMethod] || 'pickup'),
       pickupSlot: String(row[idx.pickupSlot] || ''),
       total: Number(row[idx.total] || 0),
@@ -204,7 +286,7 @@ function readAllOrders(ss) {
       transferDatetime: String(row[idx.transferDatetime] || ''),
       transferRef: String(row[idx.transferRef] || ''),
       slipFileName: String(row[idx.slipFileName] || ''),
-      slipDataUrl: String(row[idx.slipThumbnail] || ''),
+      slipDataUrl: idx.slipThumbnail !== undefined ? String(row[idx.slipThumbnail] || '') : '',
       slipHash: idx.slipHash !== undefined ? String(row[idx.slipHash] || '') : '',
       qrTransRef: idx.qrTransRef !== undefined ? String(row[idx.qrTransRef] || '') : '',
       slipScore: idx.slipScore !== undefined ? Number(row[idx.slipScore] || 0) : 0,
@@ -219,35 +301,122 @@ function readAllOrders(ss) {
   return orders.reverse();
 }
 
+function generateUniqueOrderId(ordersSheet) {
+  const props = PropertiesService.getScriptProperties();
+  const data = ordersSheet.getDataRange().getValues();
+  const existingIds = {};
+  let maxSeqInSheet = 0;
+
+  for (let r = 1; r < data.length; r++) {
+    const id = String(data[r][0] || '').trim().toUpperCase();
+    if (!id) continue;
+    existingIds[id] = true;
+    const match = id.match(/^ENG-25(?:69|70)-(\d+)/);
+    if (match) {
+      const seqNum = Number(match[1]);
+      if (!isNaN(seqNum) && seqNum > maxSeqInSheet) {
+        maxSeqInSheet = seqNum;
+      }
+    }
+  }
+
+  const propSeq = Number(props.getProperty('ORDER_SEQ_2570') || 0);
+  let nextSeq = Math.max(maxSeqInSheet, isNaN(propSeq) ? 0 : propSeq) + 1;
+
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let candidate = '';
+  for (let attempt = 0; attempt < 20; attempt++) {
+    let suffix = '';
+    const uuid = Utilities.getUuid().replace(/-/g, '');
+    for (let k = 0; k < 4; k++) {
+      const byteVal = parseInt(uuid.slice(k * 2, k * 2 + 2), 16);
+      suffix += chars.charAt(byteVal % chars.length);
+    }
+    candidate = 'ENG-2570-' + ('00000' + nextSeq).slice(-5) + '-' + suffix;
+    if (!existingIds[candidate]) break;
+    nextSeq++;
+  }
+
+  props.setProperty('ORDER_SEQ_2570', String(nextSeq));
+  return candidate;
+}
+
+function computeAuthoritativeOrderTotal(items, deliveryMethod) {
+  if (!Array.isArray(items) || items.length === 0 || items.length > 30) {
+    return { valid: false, error: 'Invalid or empty cart items' };
+  }
+
+  let subtotal = 0;
+  const sanitizedItems = [];
+
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i] || {};
+    const pid = String(item.productId || '').trim();
+    const qty = Math.floor(Number(item.qty || 0));
+    const size = item.size ? String(item.size).trim() : null;
+    const priceSpec = CATALOG_PRICE_TABLE[pid];
+
+    if (!priceSpec || qty < 1 || qty > 50) {
+      return { valid: false, error: 'Invalid product or quantity: ' + pid };
+    }
+
+    let unitPrice = 0;
+    if (priceSpec.default !== undefined) {
+      unitPrice = priceSpec.default;
+    } else if (size && priceSpec[size] !== undefined) {
+      unitPrice = priceSpec[size];
+    } else {
+      return { valid: false, error: 'Invalid shirt size for ' + pid };
+    }
+
+    subtotal += unitPrice * qty;
+    sanitizedItems.push({
+      productId: pid,
+      name: String(item.name || '').slice(0, 120),
+      nameEn: String(item.nameEn || '').slice(0, 120),
+      size: size,
+      summary: String(item.summary || '').slice(0, 200),
+      qty: qty,
+      unitPrice: unitPrice
+    });
+  }
+
+  const shipping = deliveryMethod === 'shipping' ? SHIPPING_FEE_SERVER : 0;
+  return {
+    valid: true,
+    items: sanitizedItems,
+    subtotal: subtotal,
+    shipping: shipping,
+    grandTotal: subtotal + shipping
+  };
+}
+
 function rebuildPurchaseSummary(ss) {
   const orders = readAllOrders(ss);
   const summaryMap = {};
 
   orders.forEach(function (order) {
     (order.items || []).forEach(function (item) {
-      const size = item.size || '-';
-      const key = (item.productId || item.name) + '::' + size;
+      const key = (item.productId || item.name) + '::' + (item.size || '-');
       if (!summaryMap[key]) {
         summaryMap[key] = {
           productId: item.productId || '',
           productName: item.name || '',
-          size: size,
+          size: item.size || '-',
           totalQty: 0,
           pickedUpQty: 0,
           totalAmount: 0
         };
       }
-      const entry = summaryMap[key];
-      const qty = Number(item.qty || 0);
-      entry.totalQty += qty;
-      if (order.pickedUp) entry.pickedUpQty += qty;
-      entry.totalAmount += Number(item.unitPrice || 0) * qty;
+      const q = Number(item.qty || 0);
+      const u = Number(item.unitPrice || 0);
+      summaryMap[key].totalQty += q;
+      if (order.pickedUp) summaryMap[key].pickedUpQty += q;
+      summaryMap[key].totalAmount += q * u;
     });
   });
 
   const summarySheet = ss.getSheetByName('PurchaseSummary');
-  if (!summarySheet) return;
-
   if (summarySheet.getLastRow() > 1) {
     summarySheet.getRange(2, 1, summarySheet.getLastRow() - 1, SHEET_SCHEMA.PurchaseSummary.length).clearContent();
   }
@@ -352,7 +521,7 @@ function rebuildInventorySheet(ss, overrideItems) {
   if (Array.isArray(overrideItems)) {
     overrideItems.forEach(function (it) {
       catalogKeys[it.skuKey] = it;
-      existingStockMap[it.skuKey] = Number(it.preparedStock || 0);
+      existingStockMap[it.skuKey] = Math.max(0, Math.floor(Number(it.preparedStock || 0)));
     });
   } else if (invSheet.getLastRow() > 1) {
     const values = invSheet.getDataRange().getValues();
@@ -453,14 +622,106 @@ function readActivityLogs(ss) {
 
 function doGet(e) {
   try {
-    const setup = setupSheetsIfNeeded();
-    const ss = setup.ss;
-    const action = (e && e.parameter && e.parameter.action) || 'list';
+    const action = (e && e.parameter && e.parameter.action) || 'serverTime';
 
-    if (action === 'ping' || action === 'setup') {
+    // 1. Public Authoritative Server Time Endpoint (prevents local PC clock tampering)
+    if (action === 'serverTime') {
       return jsonResponse({
         ok: true,
-        spreadsheetId: SPREADSHEET_ID,
+        serverTimeMs: new Date().getTime(),
+        closeAtIso: BOOKING_CLOSE_AT_ISO,
+        isClosed: isServerClosed()
+      });
+    }
+
+    const isPublicAction = action === 'ping' || action === 'checkSlip' || action === 'track';
+    if (!isPublicAction) {
+      const token = e && e.parameter && e.parameter.adminToken;
+      if (!verifyAdminToken(token)) {
+        return jsonResponse({
+          ok: false,
+          unauthorized: true,
+          error: 'Unauthorized: Please sign in as Administrator.'
+        });
+      }
+    }
+
+    const setup = setupSheetsIfNeeded();
+    const ss = setup.ss;
+
+    if (action === 'ping') {
+      return jsonResponse({
+        ok: true,
+        serverTimeMs: new Date().getTime(),
+        closeAtIso: BOOKING_CLOSE_AT_ISO,
+        isClosed: isServerClosed(),
+        sheets: Object.keys(SHEET_SCHEMA)
+      });
+    }
+
+    // 2. Public Duplicate Slip Check (returns boolean only; no order PII exposed)
+    if (action === 'checkSlip' && (e.parameter.hash || e.parameter.ref)) {
+      const targetHash = String(e.parameter.hash || '').trim();
+      const targetRef = String(e.parameter.ref || '').trim().toUpperCase();
+      const orders = readAllOrders(ss);
+      const existingOrder = orders.find(function (o) {
+        const hashDup = targetHash && o.slipHash && o.slipHash === targetHash;
+        const refDup = targetRef && o.qrTransRef && String(o.qrTransRef).trim().toUpperCase() === targetRef;
+        return hashDup || refDup;
+      });
+      return jsonResponse({
+        ok: true,
+        duplicate: Boolean(existingOrder)
+      });
+    }
+
+    // 3. Public Order Tracking by exact Booking ID (PDPA-sanitized output)
+    if (action === 'track' && e.parameter.query) {
+      const q = String(e.parameter.query).trim().toUpperCase();
+      if (!/^ENG-25(?:69|70)-[A-Z0-9-]+$/i.test(q)) {
+        return jsonResponse({ ok: true, order: null });
+      }
+      const orders = readAllOrders(ss);
+      const found = orders.find(function (o) {
+        return o.orderId.toUpperCase() === q;
+      });
+      if (!found) {
+        return jsonResponse({ ok: true, order: null });
+      }
+      return jsonResponse({
+        ok: true,
+        order: {
+          orderId: found.orderId,
+          createdAt: found.createdAt,
+          studentName: found.studentName,
+          year: found.year,
+          major: found.major,
+          phoneMasked: maskPhone(found.phone),
+          deliveryMethod: found.deliveryMethod,
+          pickupSlot: found.pickupSlot,
+          total: found.total,
+          transferRef: found.transferRef,
+          statusStep: found.statusStep,
+          pickedUp: found.pickedUp,
+          pickedUpAt: found.pickedUpAt,
+          items: found.items
+        }
+      });
+    }
+
+    // 4. Protected Admin-Only Endpoints (Require verified admin session token)
+    const token = e && e.parameter && e.parameter.adminToken;
+    if (!verifyAdminToken(token)) {
+      return jsonResponse({
+        ok: false,
+        unauthorized: true,
+        error: 'Unauthorized: Please sign in as Administrator.'
+      });
+    }
+
+    if (action === 'setup') {
+      return jsonResponse({
+        ok: true,
         createdSheets: setup.createdSheets,
         sheets: Object.keys(SHEET_SCHEMA)
       });
@@ -478,55 +739,59 @@ function doGet(e) {
       return jsonResponse({ ok: true, activityLogs: readActivityLogs(ss) });
     }
 
-    const orders = readAllOrders(ss);
-
-    if (action === 'checkSlip' && (e.parameter.hash || e.parameter.ref)) {
-      const targetHash = String(e.parameter.hash || '').trim();
-      const targetRef = String(e.parameter.ref || '').trim().toUpperCase();
-      const existingOrder = orders.find(function (o) {
-        const hashDup = targetHash && o.slipHash && o.slipHash === targetHash;
-        const refDup = targetRef && o.qrTransRef && String(o.qrTransRef).trim().toUpperCase() === targetRef;
-        return hashDup || refDup;
-      });
-      return jsonResponse({
-        ok: true,
-        duplicate: Boolean(existingOrder),
-        existingOrderId: existingOrder ? existingOrder.orderId : null
-      });
+    if (action === 'list') {
+      return jsonResponse({ ok: true, orders: readAllOrders(ss) });
     }
 
-    if (action === 'track' && e.parameter.query) {
-      const q = String(e.parameter.query).trim().toUpperCase();
-      const found = orders.find(function (o) {
-        return o.orderId.toUpperCase() === q || o.studentId.toUpperCase() === q;
-      });
-      return jsonResponse({ ok: true, order: found || null });
-    }
-
-    return jsonResponse({ ok: true, orders: orders });
+    return jsonResponse({ ok: false, error: 'Unknown GET action' });
   } catch (err) {
     return jsonResponse({ ok: false, error: err.message });
   }
 }
 
 function doPost(e) {
+  const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  const action = body.action || '';
+
+  // Admin Login / Logout do not require existing adminToken
+  if (action === 'adminLogin') {
+    const expectedHash = getAdminPasswordSha256();
+    if (!expectedHash) {
+      return jsonResponse({
+        ok: false,
+        notConfiguredSecurity: true,
+        error: 'ADMIN_PASSWORD_SHA256 is not configured in Apps Script Properties.'
+      });
+    }
+    const providedHash = String(body.passwordHash || '').trim().toLowerCase();
+    if (!constantTimeEqual(providedHash, expectedHash)) {
+      return jsonResponse({ ok: false, unauthorized: true, error: 'Invalid administrator credentials.' });
+    }
+    const token = issueAdminSessionToken();
+    return jsonResponse({
+      ok: true,
+      token: token,
+      expiresInSec: ADMIN_SESSION_TTL_SEC,
+      serverTimeMs: new Date().getTime()
+    });
+  }
+
+  if (action === 'adminLogout') {
+    revokeAdminToken(body.adminToken);
+    return jsonResponse({ ok: true });
+  }
+
+  // Acquire script-wide mutex lock BEFORE any sheet reads/writes to prevent concurrency race conditions
   const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
+  lock.waitLock(30000);
 
   try {
     const setup = setupSheetsIfNeeded();
     const ss = setup.ss;
-    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const action = body.action || '';
-
-    if (action === 'setup') {
-      rebuildPurchaseSummary(ss);
-      return jsonResponse({ ok: true, createdSheets: setup.createdSheets });
-    }
+    SpreadsheetApp.flush();
 
     if (action === 'createOrder') {
-      const closeAtMs = Date.parse(BOOKING_CLOSE_AT_ISO);
-      if (!isNaN(closeAtMs) && new Date().getTime() >= closeAtMs) {
+      if (isServerClosed()) {
         return jsonResponse({
           ok: false,
           outOfOrder: true,
@@ -535,33 +800,69 @@ function doPost(e) {
       }
 
       const o = body.order;
-      if (!o || !o.orderId) {
-        return jsonResponse({ ok: false, error: 'Missing order data' });
+      if (!o) {
+        return jsonResponse({ ok: false, error: 'Missing order payload' });
+      }
+
+      const studentName = String(o.studentName || '').trim();
+      const year = String(o.year || '').trim();
+      const major = String(o.major || '').trim();
+      const cleanPhone = String(o.phone || '').replace(/\D/g, '');
+      const deliveryMethod = o.deliveryMethod === 'shipping' ? 'shipping' : 'pickup';
+
+      if (!studentName || !year || !major || !/^\d{9,10}$/.test(cleanPhone)) {
+        return jsonResponse({
+          ok: false,
+          error: 'Invalid student profile or phone number (must be 9–10 digits).'
+        });
+      }
+
+      const priceCheck = computeAuthoritativeOrderTotal(o.items, deliveryMethod);
+      if (!priceCheck.valid) {
+        return jsonResponse({ ok: false, error: priceCheck.error });
+      }
+
+      if (Number(o.transferAmount || 0) !== priceCheck.grandTotal) {
+        return jsonResponse({
+          ok: false,
+          error: 'Transfer amount does not match authoritative total.'
+        });
+      }
+
+      const slipHash = String(o.slipHash || '').trim();
+      const qrTransRef = String(o.qrTransRef || '').trim();
+      const slipScore = Number(o.slipScore || 0);
+      if (!slipHash || !qrTransRef || slipScore < 65) {
+        return jsonResponse({
+          ok: false,
+          error: 'Official bank transfer slip with valid BOT Mini-QR is required.'
+        });
       }
 
       const ordersSheet = ss.getSheetByName('Orders');
       const itemsSheet = ss.getSheetByName('OrderItems');
 
-      if (o.slipHash || o.qrTransRef) {
-        const existingOrders = readAllOrders(ss);
-        const dup = existingOrders.find(function (ex) {
-          const hashMatch = o.slipHash && ex.slipHash && ex.slipHash === o.slipHash;
-          const qrRefMatch =
-            o.qrTransRef &&
-            ex.qrTransRef &&
-            String(ex.qrTransRef).trim().toUpperCase() === String(o.qrTransRef).trim().toUpperCase();
-          return hashMatch || qrRefMatch;
+      // Re-read fresh orders INSIDE lock + flush to block concurrent duplicate slips
+      const existingOrders = readAllOrders(ss);
+      const dup = existingOrders.find(function (ex) {
+        const hashMatch = ex.slipHash && ex.slipHash === slipHash;
+        const qrRefMatch =
+          ex.qrTransRef && String(ex.qrTransRef).trim().toUpperCase() === qrTransRef.toUpperCase();
+        return hashMatch || qrRefMatch;
+      });
+      if (dup) {
+        return jsonResponse({
+          ok: false,
+          duplicateSlip: true,
+          error: 'Duplicate bank slip or transaction reference already submitted.'
         });
-        if (dup) {
-          return jsonResponse({
-            ok: false,
-            duplicateSlip: true,
-            error: 'Duplicate slip detected (used in ' + dup.orderId + ')'
-          });
-        }
       }
 
-      const itemsSummary = (o.items || [])
+      // Generate collision-proof sequential Booking ID inside mutex lock
+      const finalOrderId = generateUniqueOrderId(ordersSheet);
+      const serverCreatedAt = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+
+      const itemsSummary = priceCheck.items
         .map(function (i) {
           return i.name + ' (' + (i.size || '-') + ') x' + i.qty;
         })
@@ -570,68 +871,71 @@ function doPost(e) {
       const safeThumb = String(o.slipDataUrl || '').slice(0, 45000);
       const sheetHeaders = ordersSheet.getRange(1, 1, 1, ordersSheet.getLastColumn()).getValues()[0];
       const rowDataMap = {
-        orderId: o.orderId,
-        createdAt: o.createdAt,
-        studentId: "'" + String(o.studentId || ''),
-        studentName: o.studentName,
-        year: o.year,
-        major: o.major,
-        phone: "'" + String(o.phone || ''),
-        contact: o.contact || '',
-        deliveryMethod: o.deliveryMethod,
-        pickupSlot: o.pickupSlot,
+        orderId: finalOrderId,
+        createdAt: serverCreatedAt,
+        studentName: studentName,
+        year: year,
+        major: major,
+        phone: "'" + cleanPhone,
+        deliveryMethod: deliveryMethod,
+        pickupSlot: o.pickupSlot || 'notify',
         itemsSummary: itemsSummary,
-        itemsJson: JSON.stringify(o.items || []),
-        total: Number(o.total || 0),
-        transferAmount: Number(o.transferAmount || 0),
+        itemsJson: JSON.stringify(priceCheck.items),
+        total: priceCheck.grandTotal,
+        transferAmount: priceCheck.grandTotal,
         transferDatetime: o.transferDatetime || '',
-        transferRef: o.transferRef || '',
-        slipFileName: o.slipFileName || '',
+        transferRef: String(o.transferRef || '').trim(),
+        slipFileName: String(o.slipFileName || '').trim(),
         slipThumbnail: safeThumb,
-        slipHash: o.slipHash || '',
-        qrTransRef: o.qrTransRef || '',
-        slipScore: Number(o.slipScore || 0),
-        statusStep: Number(o.statusStep || 2),
-        pickedUp: Boolean(o.pickedUp),
-        pickedUpAt: o.pickedUpAt || '',
-        pickedUpBy: o.pickedUpBy || ''
+        slipHash: slipHash,
+        qrTransRef: qrTransRef,
+        slipScore: slipScore,
+        statusStep: 2,
+        pickedUp: false,
+        pickedUpAt: '',
+        pickedUpBy: ''
       };
+
       const alignedRow = sheetHeaders.map(function (colName) {
         return rowDataMap[colName] !== undefined ? rowDataMap[colName] : '';
       });
       ordersSheet.appendRow(alignedRow);
 
-      (o.items || []).forEach(function (item) {
-        const qty = Number(item.qty || 0);
-        const unit = Number(item.unitPrice || 0);
-        itemsSheet.appendRow([
-          o.orderId,
-          o.createdAt,
-          "'" + String(o.studentId || ''),
-          o.studentName,
-          item.productId || '',
-          item.name || '',
-          item.size || '-',
-          item.summary || '',
-          qty,
-          unit,
-          qty * unit,
-          Boolean(o.pickedUp)
-        ]);
+      const itemHeaders = itemsSheet.getRange(1, 1, 1, itemsSheet.getLastColumn()).getValues()[0];
+      priceCheck.items.forEach(function (item) {
+        const itemRowMap = {
+          orderId: finalOrderId,
+          createdAt: serverCreatedAt,
+          studentName: studentName,
+          productId: item.productId,
+          productName: item.name,
+          size: item.size || '-',
+          summary: item.summary || '',
+          qty: item.qty,
+          unitPrice: item.unitPrice,
+          lineTotal: item.qty * item.unitPrice,
+          pickedUp: false
+        };
+        itemsSheet.appendRow(
+          itemHeaders.map(function (colName) {
+            return itemRowMap[colName] !== undefined ? itemRowMap[colName] : '';
+          })
+        );
       });
 
+      // Flush writes and atomically rebuild summary & inventory stock BEFORE releasing lock
+      SpreadsheetApp.flush();
       rebuildPurchaseSummary(ss);
       rebuildInventorySheet(ss, null);
-      return jsonResponse({ ok: true, orderId: o.orderId });
-    }
+      SpreadsheetApp.flush();
 
-    if (action === 'saveInventory') {
-      const items = body.items;
-      if (!Array.isArray(items)) {
-        return jsonResponse({ ok: false, error: 'Missing inventory items array' });
-      }
-      rebuildInventorySheet(ss, items);
-      return jsonResponse({ ok: true, count: items.length });
+      return jsonResponse({
+        ok: true,
+        orderId: finalOrderId,
+        createdAt: serverCreatedAt,
+        total: priceCheck.grandTotal,
+        serverTimeMs: new Date().getTime()
+      });
     }
 
     if (action === 'logChat') {
@@ -674,6 +978,31 @@ function doPost(e) {
       const startRow = actSheet.getLastRow() + 1;
       actSheet.getRange(startRow, 1, rows.length, SHEET_SCHEMA.ActivityLogs.length).setValues(rows);
       return jsonResponse({ ok: true, count: rows.length });
+    }
+
+    // All write operations below REQUIRE a valid authenticated Admin session token
+    if (!verifyAdminToken(body.adminToken)) {
+      return jsonResponse({
+        ok: false,
+        unauthorized: true,
+        error: 'Unauthorized: Administrator session expired or missing.'
+      });
+    }
+
+    if (action === 'setup') {
+      rebuildPurchaseSummary(ss);
+      rebuildInventorySheet(ss, null);
+      return jsonResponse({ ok: true, createdSheets: setup.createdSheets });
+    }
+
+    if (action === 'saveInventory') {
+      const items = body.items;
+      if (!Array.isArray(items)) {
+        return jsonResponse({ ok: false, error: 'Missing inventory items array' });
+      }
+      rebuildInventorySheet(ss, items);
+      SpreadsheetApp.flush();
+      return jsonResponse({ ok: true, count: items.length });
     }
 
     if (action === 'updateStatus' || action === 'deductPickup') {
@@ -722,14 +1051,16 @@ function doPost(e) {
       }
 
       if (updated) {
+        SpreadsheetApp.flush();
         rebuildPurchaseSummary(ss);
         rebuildInventorySheet(ss, null);
+        SpreadsheetApp.flush();
       }
 
       return jsonResponse({ ok: updated, orderId: targetId });
     }
 
-    return jsonResponse({ ok: false, error: 'Unknown action' });
+    return jsonResponse({ ok: false, error: 'Unknown POST action' });
   } catch (err) {
     return jsonResponse({ ok: false, error: err.message });
   } finally {

@@ -214,14 +214,14 @@
     return isEn
       ? [
           'Pickup Location & Contact:',
-          '• Round 1/2570 closes on 30 January 2027.',
+          '• Round 1/2570 closes on 28 February 2027 at 24:00 hrs (UTC+7).',
           `• Contact Office: ${ADMIN_CONFIG.officeLocationEn}`,
           '• Self-Pickup: The Faculty will notify you once items are ready for handover. Present your Booking ID (e.g., ENG-2570-XXXX) or a screenshot of your order slip at Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering, or check status in "Track Order".',
           `• EMS Postal Delivery: Flat fee +${SHIPPING_FEE} THB (enter your shipping address in Step 1).`
         ]
       : [
           'ช่องทางรับสินค้าและติดต่อสำนักงาน:',
-          '• รอบที่ 1/2570 ปิดรับสั่งจอง รอบที่ 1 วันที่ 30 มกราคม 2570',
+          '• รอบที่ 1/2570 ปิดรับสั่งจอง รอบที่ 1 วันที่ 28 กุมภาพันธ์ 2570 เวลา 24.00 น.',
           `• ติดต่อได้ที่: ${ADMIN_CONFIG.officeLocationTh}`,
           '• การรับสินค้า: คณะจะได้แจ้งให้ทราบเมื่อสินค้าพร้อมสำหรับส่งมอบ โดยแจ้งนำรหัสสั่งจอง (เช่น ENG-2570-XXXX) หรือแคปรูปใบสั่งจองจากระบบ มารับสินค้าที่ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ หรือตรวจสอบสถานะได้ในเมนู "ติดตามสถานะ"',
           `• จัดส่งทางพัสดุ EMS: ค่าจัดส่งเหมาจ่าย +${SHIPPING_FEE} บาท (กรอกที่อยู่จัดส่งในขั้นตอนที่ 1)`
@@ -231,14 +231,14 @@
   function buildWorkflowReply(isEn) {
     return isEn
       ? [
-          'How to Pre-order in 4 Steps (Round 1/2570 closes 30 Jan 2027 at 24:00 hrs):',
+          'How to Pre-order in 4 Steps (Round 1/2570 closes 28 Feb 2027 at 24:00 hrs):',
           '1. Choose your shirt/kit sizes in the Catalog and add them to Cart.',
           '2. Fill in student details & delivery method, then click to review the net order summary.',
           '3. Transfer the exact net amount to Krungthai Bank (663-4-67509-0), upload your slip, fill in transfer time/ref, and click "Run Preliminary Slip Check".',
           '4. Click "Confirm Payment & Issue Booking Slip" to get your Booking ID (ENG-2570-XXXX). The Faculty will notify you when items are ready at Sriwitsawawittaya Building, 3rd Floor.'
         ]
       : [
-          'ขั้นตอนการสั่งจอง 4 ขั้นตอน (รอบที่ 1/2570 ปิดรับ 30 ม.ค. 2570 เวลา 24.00 น.):',
+          'ขั้นตอนการสั่งจอง 4 ขั้นตอน (รอบที่ 1/2570 ปิดรับ 28 ก.พ. 2570 เวลา 24.00 น.):',
           '1. เลือกเสื้อหรือชุดอุปกรณ์ที่ต้องการจากรายการสินค้า (กดเลือกไซส์/สาขา) แล้วเพิ่มลงตะกร้า',
           '2. กรอกข้อมูลนักศึกษาและเลือกรับที่คณะหรือส่ง EMS จากนั้นกด "สรุปยอดการสั่งจองก่อนยืนยัน"',
           '3. โอนเงินเข้าบัญชีธนาคารกรุงไทย (663-4-67509-0) แนบไฟล์สลิป กรอกยอด/เวลา/รหัสอ้างอิง แล้วกด "ตรวจสอบสลิปเบื้องต้น"',
@@ -396,13 +396,11 @@
     const ctx = getContext();
     const isEn = ctx.lang === 'en';
 
-    // 1. Check if the user typed a Booking ID (ENG-2570-XXXX / ENG-2569-XXXX) or Student ID (8-13 digits)
-    const idMatch = text.match(/ENG-25(?:69|70)-\d{4}|\b\d{8,13}\b/i);
+    // 1. Check if the user typed a Booking ID (ENG-2570-...)
+    const idMatch = text.match(/ENG-25(?:69|70)-[A-Z0-9-]+/i);
     if (idMatch && Array.isArray(ctx.orders)) {
       const targetId = idMatch[0].toUpperCase();
-      const found = ctx.orders.find(
-        (o) => o.orderId.toUpperCase() === targetId || o.studentId.toUpperCase() === targetId
-      );
+      const found = ctx.orders.find((o) => String(o.orderId || '').toUpperCase() === targetId);
       if (found) {
         return { inScope: true, matchedIntent: 'order_lookup', lines: buildOrderLookupReply(found, isEn) };
       }
@@ -411,8 +409,8 @@
         matchedIntent: 'order_lookup_not_found',
         lines: [
           isEn
-            ? `No booking record found for "${idMatch[0]}". Sample IDs you can test: ENG-2570-0101, ENG-2570-0102, or 6901045123.`
-            : `ไม่พบข้อมูลใบสั่งจองสำหรับรหัส "${idMatch[0]}" ในระบบครับ (สามารถทดลองค้นหารหัสตัวอย่าง ENG-2570-0101, ENG-2570-0102 หรือ 6901045123 ได้)`
+            ? `No booking record found for "${idMatch[0]}" in this session. Please check in the "Track Order" section above.`
+            : `ไม่พบข้อมูลใบสั่งจองสำหรับรหัส "${idMatch[0]}" ในหน้านี้ครับ แนะนำให้ตรวจสอบในเมนู "ติดตามสถานะ" ด้านบนเพื่อดึงข้อมูลจากเซิร์ฟเวอร์`
         ]
       };
     }

@@ -13,10 +13,6 @@
         var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         var theme = saved || (prefersDark ? 'dark' : 'light');
         document.documentElement.setAttribute('data-theme', theme);
-        var closeAt = Date.parse('2027-01-31T00:00:00+07:00');
-        if (isFinite(closeAt) && Date.now() >= closeAt) {
-          document.documentElement.setAttribute('data-system-closed', 'true');
-        }
       } catch (e) {}
     })();
   </script>
@@ -36,7 +32,7 @@
         <span id="announcementOpenText">
           <span data-i18n="announcePrefix">ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา</span>
           <strong data-i18n="announceFaculty">คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา</strong>
-          <span data-i18n="announceRound">รอบที่ 1/2570 • ปิดรับสั่งจอง รอบที่ 1 วันที่ 30 มกราคม 2570 เวลา 24.00 น.</span>
+          <span data-i18n="announceRound">รอบที่ 1/2570 • ปิดรับสั่งจอง รอบที่ 1 วันที่ 28 กุมภาพันธ์ 2570 เวลา 24.00 น.</span>
         </span>
         <span id="announcementClosedText" class="hidden" data-i18n="announceClosedText">ปิดรับสั่งจองรอบที่ 1/2570 แล้ว (OUT OF ORDER) • กรุณารอรอบการสั่งจอง ครั้งที่ 2/2570</span>
       </div>
@@ -127,7 +123,7 @@
   </header>
 
   <main id="top">
-    <!-- Out of Order Notice (Auto-activated on 30 Jan 2570 at 24:00 GMT+7) -->
+    <!-- Out of Order Notice (Auto-activated on 28 Feb 2570 at 24:00 GMT+7) -->
     <section id="outOfOrderSection" class="out-of-order-section hidden no-print" aria-live="polite">
       <div class="container">
         <div class="out-of-order-card">
@@ -142,7 +138,7 @@
           <h1 class="out-of-order-title" data-i18n="outOfOrderTitle">OUT OF ORDER</h1>
           <p class="out-of-order-subtitle" data-i18n="outOfOrderSubtitle">กรุณารอรอบการสั่งจอง ครั้งที่ 2/2570</p>
           <p class="out-of-order-desc" data-i18n="outOfOrderDesc">
-            ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา ได้ครบกำหนดปิดรับการสั่งจอง รอบที่ 1/2570 แล้ว ตั้งแต่วันที่ 30 มกราคม 2570 เวลา 24.00 น.
+            ระบบสั่งจองเสื้อและอุปกรณ์นักศึกษา คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา ได้ครบกำหนดปิดรับการสั่งจอง รอบที่ 1/2570 แล้ว ตั้งแต่วันที่ 28 กุมภาพันธ์ 2570 เวลา 24.00 น.
           </p>
           <div class="out-of-order-contact">
             <strong data-i18n="outOfOrderContactTitle">สอบถามข้อมูลเพิ่มเติม / ติดต่อรับสินค้าที่จองไว้ในรอบที่ 1/2570</strong>
@@ -346,8 +342,8 @@
                   <input type="text" id="studentName" class="form-control" placeholder="เช่น นายวิศวะ ใจดี" data-i18n-placeholder="phName" required />
                 </div>
                 <div class="form-group">
-                  <label for="studentId" class="form-label"><span data-i18n="lblStudentId">รหัสนักศึกษา (8–13 หลัก)</span> <span class="req">*</span></label>
-                  <input type="text" id="studentId" class="form-control mono" placeholder="เช่น 6901045123" data-i18n-placeholder="phStudentId" maxlength="13" required />
+                  <label for="studentPhone" class="form-label"><span data-i18n="lblPhone">เบอร์โทรศัพท์ติดต่อ (เฉพาะตัวเลข)</span> <span class="req">*</span></label>
+                  <input type="tel" id="studentPhone" class="form-control mono" inputmode="numeric" pattern="[0-9]{9,10}" minlength="9" maxlength="10" placeholder="เช่น 0812345678" data-i18n-placeholder="phPhone" required />
                 </div>
                 <div class="form-group">
                   <label for="studentYear" class="form-label"><span data-i18n="lblYear">ชั้นปี</span> <span class="req">*</span></label>
@@ -364,14 +360,6 @@
                   <select id="studentMajor" class="form-control" required>
                     <option value="">-- เลือกสาขาวิชา --</option>
                   </select>
-                </div>
-                <div class="form-group">
-                  <label for="studentPhone" class="form-label"><span data-i18n="lblPhone">เบอร์โทรศัพท์ติดต่อ</span> <span class="req">*</span></label>
-                  <input type="tel" id="studentPhone" class="form-control" placeholder="08X-XXX-XXXX" required />
-                </div>
-                <div class="form-group">
-                  <label for="studentContact" class="form-label" data-i18n="lblContact">Line ID หรือ อีเมลสถาบัน</label>
-                  <input type="text" id="studentContact" class="form-control" placeholder="เช่น @lineid หรือ email@eng.ac.th" data-i18n-placeholder="phContact" />
                 </div>
               </div>
 
@@ -440,7 +428,7 @@
               <form id="slipVerifyForm" novalidate>
                 <div class="form-grid">
                   <div class="form-group form-group-full">
-                    <label for="slipFileInput" class="form-label"><span data-i18n="lblSlipUpload">แนบไฟล์สลิปการโอนเงิน (JPG, PNG, WEBP ขนาด 10 KB–5 MB)</span> <span class="req">*</span></label>
+                    <label for="slipFileInput" class="form-label"><span data-i18n="lblSlipUpload">แนบไฟล์สลิปการโอนเงินจากธนาคารเท่านั้น (ที่มี BOT Mini-QR • JPG, PNG, WEBP ขนาด 10 KB–5 MB)</span> <span class="req">*</span></label>
                     <input type="file" id="slipFileInput" class="form-control" accept="image/jpeg,image/png,image/webp" required />
                     <div id="slipPreviewBox" class="slip-preview hidden"></div>
                   </div>
@@ -530,25 +518,22 @@
           <div>
             <span class="section-eyebrow" data-i18n="trkEyebrow">ORDER TRACKING</span>
             <h2 class="section-title" data-i18n="trkTitle">ตรวจสอบสถานะใบสั่งจอง</h2>
-            <p class="section-subtitle" data-i18n="trkSub">กรอกรหัสใบจองหรือรหัสนักศึกษาเพื่อดูสถานะการตรวจสอบสลิปและการจัดเตรียมสินค้า</p>
+            <p class="section-subtitle" data-i18n="trkSub">กรอกรหัสใบจอง (Booking ID) เพื่อดูสถานะการตรวจสอบสลิป การจัดเตรียม และการรับสินค้า</p>
           </div>
         </div>
 
         <div class="panel-card">
           <form id="trackForm" class="track-search-bar">
-            <input type="text" id="trackQueryInput" class="form-control mono" placeholder="ระบุรหัสใบจอง (เช่น ENG-2570-0101) หรือ รหัสนักศึกษา..." data-i18n-placeholder="trkPlaceholder" aria-label="ค้นหาสถานะการจอง" />
+            <input type="text" id="trackQueryInput" class="form-control mono" placeholder="ระบุรหัสใบจอง (เช่น ENG-2570-00001-XXXX)..." data-i18n-placeholder="trkPlaceholder" aria-label="ค้นหาสถานะการจอง" />
             <button type="submit" class="btn btn-primary" data-i18n="trkBtn">ค้นหาสถานะ</button>
           </form>
 
           <div class="sample-ids">
-            <span data-i18n="trkSamples">ตัวอย่างรหัสสำหรับทดลองค้นหา:</span>
-            <button type="button" class="sample-id-btn" data-sample-track="ENG-2570-0101">ENG-2570-0101</button>
-            <button type="button" class="sample-id-btn" data-sample-track="ENG-2570-0102">ENG-2570-0102</button>
-            <button type="button" class="sample-id-btn" data-sample-track="6901045123">6901045123</button>
+            <span data-i18n="trkSamples">รูปแบบรหัสใบสั่งจอง: ENG-2570-00001-XXXX (ออกให้หลังยืนยันสั่งจอง)</span>
           </div>
 
           <div id="trackResultContainer">
-            <p style="color:var(--text-muted);font-size:0.92rem;" data-i18n="trkEmptyPrompt">กรุณากรอกรหัสใบจองหรือรหัสนักศึกษา แล้วกด "ค้นหาสถานะ" เพื่อแสดงรายละเอียด</p>
+            <p style="color:var(--text-muted);font-size:0.92rem;" data-i18n="trkEmptyPrompt">กรุณากรอกรหัสใบจอง (Booking ID) แล้วกด "ค้นหาสถานะ" เพื่อแสดงรายละเอียด</p>
           </div>
         </div>
       </div>

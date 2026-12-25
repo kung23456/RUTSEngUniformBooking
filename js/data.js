@@ -8,19 +8,49 @@ const WEBSITE_URL = 'https://kung23456.github.io/RUTSEngUniformBooking/';
 const BOOKING_SCHEDULE_CONFIG = {
   roundCode: '1/2570',
   nextRoundCode: '2/2570',
-  closeAtIso: '2027-01-31T00:00:00+07:00',
-  closeDateLabelTh: '30 มกราคม 2570 เวลา 24.00 น.',
-  closeDateLabelEn: '30 January 2027 at 24:00 hrs (UTC+7)'
+  closeAtIso: '2027-03-01T00:00:00+07:00',
+  closeDateLabelTh: '28 กุมภาพันธ์ 2570 เวลา 24.00 น.',
+  closeDateLabelEn: '28 February 2027 at 24:00 hrs (UTC+7)'
 };
 
-function isBookingSystemClosed(nowMs = Date.now()) {
+window.__ENG_TIME_SYNC = {
+  synced: false,
+  failed: false,
+  serverMsAtSync: 0,
+  perfAtSync: 0
+};
+
+function getAuthoritativeNowMs() {
+  const sync = window.__ENG_TIME_SYNC;
+  if (sync && sync.synced && Number.isFinite(sync.serverMsAtSync) && Number.isFinite(sync.perfAtSync)) {
+    const perfNow = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : sync.perfAtSync;
+    return sync.serverMsAtSync + Math.max(0, perfNow - sync.perfAtSync);
+  }
+  return null;
+}
+
+function isBookingSystemClosed(nowMs = null) {
   const cutoffMs = Date.parse(BOOKING_SCHEDULE_CONFIG.closeAtIso);
-  return Number.isFinite(cutoffMs) && nowMs >= cutoffMs;
+  if (!Number.isFinite(cutoffMs)) return false;
+
+  if (typeof nowMs === 'number' && Number.isFinite(nowMs)) {
+    return nowMs >= cutoffMs;
+  }
+
+  const authMs = getAuthoritativeNowMs();
+  if (typeof authMs === 'number' && Number.isFinite(authMs)) {
+    return authMs >= cutoffMs;
+  }
+
+  // Never trigger premature client lockout before network/server time check completes;
+  // fallback to local clock only if all authoritative network time sources failed.
+  if (window.__ENG_TIME_SYNC && window.__ENG_TIME_SYNC.failed) {
+    return Date.now() >= cutoffMs;
+  }
+  return false;
 }
 
 const GOOGLE_SHEET_CONFIG = {
-  spreadsheetId: '1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw',
-  spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/1dK-5Ef5Fdjjr-YaGXc5AhWDwKwAKv5x2N_wIa2qjQTw/edit',
   defaultAppsScriptUrl:
     'https://script.google.com/a/macros/rmutsv.ac.th/s/AKfycbzvwT1gsFCercj_26FUZUMMRwCfb-o7cI3u1_QBeZs4-SP3xWXE-4K6kaKhrWT5726S/exec'
 };
@@ -29,8 +59,7 @@ const ADMIN_CONFIG = {
   roleTitleTh: 'หัวหน้าสำนักงานคณบดีคณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย',
   roleTitleEn: 'Head of the Office of the Dean, Faculty of Engineering, RUTS',
   officeLocationTh: 'สำนักงานคณบดีคณะวิศวกรรมศาสตร์ อาคารศรีวิศววิทยา ชั้น 3 คณะวิศวกรรมศาสตร์ มทร.ศรีวิชัย อำเภอเมือง จังหวัดสงขลา',
-  officeLocationEn: 'Office of the Dean, Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering, RUTS, Mueang District, Songkhla',
-  passwordSha256: 'cc27149d8699e746db0fc513b715d9df73e717fb35306b43c0eb2baea85547ef'
+  officeLocationEn: 'Office of the Dean, Sriwitsawawittaya Building, 3rd Floor, Faculty of Engineering, RUTS, Mueang District, Songkhla'
 };
 
 const ENGINEERING_MAJORS = [
@@ -318,110 +347,4 @@ const FAQ_DATA = [
   }
 ];
 
-const INITIAL_SAMPLE_ORDERS = [
-  {
-    orderId: 'ENG-2570-0101',
-    studentId: '6901045123',
-    studentName: 'นายธนกฤต วิศวกรดี',
-    year: 'ปี 1',
-    major: 'CPE',
-    phone: '089-123-4567',
-    deliveryMethod: 'pickup',
-    pickupSlot: 'notify',
-    transferAmount: 1140,
-    transferDatetime: '2026-12-08T10:12',
-    transferRef: 'KTB4591',
-    slipFileName: 'slip_6901045123.jpg',
-    statusStep: 4,
-    pickedUp: false,
-    pickedUpAt: null,
-    pickedUpBy: null,
-    createdAt: '2026-12-08 10:15',
-    total: 1140,
-    items: [
-      {
-        productId: 'eng-shop-shirt',
-        name: 'เสื้อช็อปคณะวิศวกรรมศาสตร์',
-        nameEn: 'Faculty of Engineering Workshop Shirt',
-        size: 'L',
-        summary: 'วิศวกรรมคอมพิวเตอร์ | ไซส์ L (อก 40" ยาว 27")',
-        qty: 1,
-        unitPrice: 380
-      },
-      {
-        productId: 'eng-faculty-activity-shirt',
-        name: 'เสื้อกิจกรรมคณะวิศวกรรมศาสตร์',
-        nameEn: 'Faculty of Engineering Activity Polo Shirt',
-        size: 'L',
-        summary: 'ไซส์ L (อก 40" ยาว 29")',
-        qty: 1,
-        unitPrice: 250
-      },
-      {
-        productId: 'uni-activity-shirt',
-        name: 'เสื้อกิจกรรมมหาวิทยาลัย',
-        nameEn: 'University Activity Polo Shirt',
-        size: 'L',
-        summary: 'ไซส์ L (อก 40" ยาว 29")',
-        qty: 1,
-        unitPrice: 250
-      },
-      {
-        productId: 'male-student-kit',
-        name: 'ชุดอุปกรณ์นักศึกษาชาย',
-        nameEn: 'Male Student Uniform Accessories Set',
-        summary: 'ครบชุด (หัวเข็มขัด + เนคไทน์ + เข็มหนีบไทน์)',
-        qty: 1,
-        unitPrice: 260
-      }
-    ]
-  },
-  {
-    orderId: 'ENG-2570-0102',
-    studentId: '6901088999',
-    studentName: 'นางสาวณัฐธิดา เกียร์ทอง',
-    year: 'ปี 1',
-    major: 'CE',
-    phone: '081-987-6543',
-    deliveryMethod: 'pickup',
-    pickupSlot: 'notify',
-    transferAmount: 780,
-    transferDatetime: '2026-12-10T14:35',
-    transferRef: 'KTB8820',
-    slipFileName: 'slip_6901088999.png',
-    statusStep: 3,
-    pickedUp: false,
-    pickedUpAt: null,
-    pickedUpBy: null,
-    createdAt: '2026-12-10 14:40',
-    total: 780,
-    items: [
-      {
-        productId: 'eng-shop-shirt',
-        name: 'เสื้อช็อปคณะวิศวกรรมศาสตร์',
-        nameEn: 'Faculty of Engineering Workshop Shirt',
-        size: '2XL',
-        summary: 'วิศวกรรมโยธา (วิชาเอกวิศวกรรมโยธา) | ไซส์ 2XL (อก 44" ยาว 29")',
-        qty: 1,
-        unitPrice: 400
-      },
-      {
-        productId: 'eng-faculty-activity-shirt',
-        name: 'เสื้อกิจกรรมคณะวิศวกรรมศาสตร์',
-        nameEn: 'Faculty of Engineering Activity Polo Shirt',
-        size: 'SS',
-        summary: 'ไซส์ SS (อก 34" ยาว 26")',
-        qty: 1,
-        unitPrice: 250
-      },
-      {
-        productId: 'female-student-kit',
-        name: 'ชุดอุปกรณ์นักศึกษาหญิง',
-        nameEn: 'Female Student Uniform Accessories Set',
-        summary: 'ครบชุด (หัวเข็มขัด + เข็มติดหน้าอก + กระดุม + ตุ้งติ้ง)',
-        qty: 1,
-        unitPrice: 130
-      }
-    ]
-  }
-];
+const INITIAL_SAMPLE_ORDERS = [];

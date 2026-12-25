@@ -55,9 +55,9 @@
   --radius-lg: 18px;
   --radius-xl: 24px;
 
-  --font-sans: 'Mali', 'Prompt', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Prompt', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-system: 'Prompt', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mali: 'Mali', 'Prompt', 'Noto Sans Thai', sans-serif;
+  --font-mali: 'Prompt', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -78,10 +78,43 @@ html {
 
 body {
   font-family: var(--font-sans);
+  font-weight: 400;
   background-color: var(--bg-page);
   color: var(--text-main);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+}
+
+.section-subtitle,
+.hero-stat-label,
+.step-card p,
+.product-desc,
+.faq-answer,
+.footer p,
+.footer li,
+.schedule-info span,
+.form-label {
+  font-weight: 300;
+}
+
+.form-label {
+  font-weight: 500;
+}
+
+h1, h2, h3, h4, strong {
+  font-weight: 700;
+}
+
+.transfer-be-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .transfer-be-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .mono {

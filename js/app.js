@@ -356,6 +356,7 @@
       state.lang === 'en' ? 'Krungthai Bank:' : 'ธนาคารกรุงไทย:';
 
     populateMajorSelect();
+    populateTransferDateTimeOptions();
     renderCatalog();
     renderFaq();
     updateCartUI();
@@ -819,6 +820,109 @@
     if (prevVal) select.value = prevVal;
   }
 
+  function populateTransferDateTimeOptions() {
+    const dayEl = document.getElementById('transferDayInput');
+    const monthEl = document.getElementById('transferMonthInput');
+    const yearEl = document.getElementById('transferYearBeInput');
+    const hourEl = document.getElementById('transferHourInput');
+    const minEl = document.getElementById('transferMinuteInput');
+    if (!dayEl || !monthEl || !yearEl || !hourEl || !minEl) return;
+
+    const prevDay = dayEl.value;
+    const prevMonth = monthEl.value;
+    const prevYear = yearEl.value;
+    const prevHour = hourEl.value;
+    const prevMin = minEl.value;
+    const isEn = state.lang === 'en';
+
+    dayEl.innerHTML =
+      `<option value="">${isEn ? '-- Day --' : '-- วัน --'}</option>` +
+      Array.from({ length: 31 }, (_, i) => {
+        const v = String(i + 1).padStart(2, '0');
+        return `<option value="${i + 1}">${v}</option>`;
+      }).join('');
+
+    const thMonths = [
+      'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+      'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+    ];
+    const enMonths = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    const mNames = isEn ? enMonths : thMonths;
+    monthEl.innerHTML =
+      `<option value="">${isEn ? '-- Month --' : '-- เดือน --'}</option>` +
+      mNames.map((m, idx) => `<option value="${idx + 1}">${escapeHtml(m)}</option>`).join('');
+
+    const currentBeYear = new Date().getFullYear() + 543;
+    const yearsBe = Array.from(new Set([2569, 2570, currentBeYear])).sort((a, b) => a - b);
+    yearEl.innerHTML =
+      `<option value="">${isEn ? '-- Year (B.E.) --' : '-- ปี พ.ศ. --'}</option>` +
+      yearsBe.map((y) => `<option value="${y}">${isEn ? `${y} (${y - 543})` : `พ.ศ. ${y}`}</option>`).join('');
+
+    hourEl.innerHTML =
+      `<option value="">${isEn ? '-- Hr --' : '-- ชม. --'}</option>` +
+      Array.from({ length: 24 }, (_, i) => {
+        const v = String(i).padStart(2, '0');
+        return `<option value="${i}">${v} ${isEn ? 'hr' : 'น.'}</option>`;
+      }).join('');
+
+    minEl.innerHTML =
+      `<option value="">${isEn ? '-- Min --' : '-- นาที --'}</option>` +
+      Array.from({ length: 60 }, (_, i) => {
+        const v = String(i).padStart(2, '0');
+        return `<option value="${i}">${v} ${isEn ? 'm' : 'น.'}</option>`;
+      }).join('');
+
+    if (prevDay) dayEl.value = prevDay;
+    if (prevMonth) monthEl.value = prevMonth;
+    if (prevYear) yearEl.value = prevYear;
+    if (prevHour !== '') hourEl.value = prevHour;
+    if (prevMin !== '') minEl.value = prevMin;
+  }
+
+  function getTransferDateTimeSelection() {
+    const dayStr = document.getElementById('transferDayInput')?.value || '';
+    const monthStr = document.getElementById('transferMonthInput')?.value || '';
+    const yearBeStr = document.getElementById('transferYearBeInput')?.value || '';
+    const hourStr = document.getElementById('transferHourInput')?.value ?? '';
+    const minStr = document.getElementById('transferMinuteInput')?.value ?? '';
+
+    if (!dayStr || !monthStr || !yearBeStr || hourStr === '' || minStr === '') {
+      return { complete: false, validCalendar: false, future: false, formatted: '', utcMs: NaN };
+    }
+
+    const day = Number(dayStr);
+    const month = Number(monthStr);
+    const yearBe = Number(yearBeStr);
+    const yearCe = yearBe - 543;
+    const hour = Number(hourStr);
+    const minute = Number(minStr);
+
+    const testDate = new Date(Date.UTC(yearCe, month - 1, day));
+    const validCalendar =
+      testDate.getUTCFullYear() === yearCe &&
+      testDate.getUTCMonth() === month - 1 &&
+      testDate.getUTCDate() === day;
+
+    if (!validCalendar) {
+      return { complete: true, validCalendar: false, future: false, formatted: '', utcMs: NaN };
+    }
+
+    const utcMs = Date.UTC(yearCe, month - 1, day, hour - 7, minute, 0, 0);
+    const nowRefMs = (typeof getAuthoritativeNowMs === 'function' ? getAuthoritativeNowMs() : null) || Date.now();
+    const future = utcMs > nowRefMs + 10 * 60 * 1000;
+
+    const dd = String(day).padStart(2, '0');
+    const mm = String(month).padStart(2, '0');
+    const hh = String(hour).padStart(2, '0');
+    const mi = String(minute).padStart(2, '0');
+    const formatted = `${dd}/${mm}/${yearBe} เวลา ${hh}:${mi} น.`;
+
+    return { complete: true, validCalendar: true, future, formatted, utcMs };
+  }
+
   function getMajorLabel(majorIdOrText) {
     const m = ENGINEERING_MAJORS.find((mj) => mj.id === majorIdOrText || mj.th === majorIdOrText);
     if (!m) return majorIdOrText;
@@ -1217,7 +1321,8 @@
 
     const { grandTotal } = getCartTotals();
     const amountVal = Number(document.getElementById('transferAmountInput').value);
-    const datetimeVal = document.getElementById('transferDatetimeInput').value.trim();
+    const dtSel = getTransferDateTimeSelection();
+    const datetimeVal = dtSel.formatted;
     const refVal = document.getElementById('transferRefInput').value.trim();
 
     const meta = state.slipFileMeta;
@@ -1266,8 +1371,7 @@
     checkBtn.disabled = false;
     checkBtn.textContent = prevCheckLabel;
 
-    const parsedTime = datetimeVal ? Date.parse(datetimeVal) : NaN;
-    const timeValid = Boolean(datetimeVal && !Number.isNaN(parsedTime) && parsedTime <= Date.now() + 10 * 60 * 1000);
+    const timeValid = Boolean(dtSel.complete && dtSel.validCalendar && !dtSel.future);
 
     const cleanInputRef = refVal.toUpperCase().replace(/[^A-Z0-9]/g, '');
     const cleanQrRef = qrTransRef.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -1369,16 +1473,20 @@
       {
         ok: timeValid,
         passMsg: isEn
-          ? `Transfer date & time valid (${escapeHtml(datetimeVal.replace('T', ' '))})`
-          : `ระบุวัน–เวลาที่โอนถูกต้อง (${escapeHtml(datetimeVal.replace('T', ' '))})`,
+          ? `Transfer date & time valid (${escapeHtml(datetimeVal)})`
+          : `ระบุวัน/เดือน/ปี พ.ศ. และเวลาที่โอนถูกต้อง (${escapeHtml(datetimeVal)})`,
         failMsg:
-          datetimeVal && !Number.isNaN(parsedTime) && parsedTime > Date.now() + 10 * 60 * 1000
+          dtSel.complete && !dtSel.validCalendar
             ? isEn
-              ? 'Transfer date & time cannot be in the future'
-              : 'วัน–เวลาที่โอนไม่สามารถเป็นเวลาในอนาคตได้'
-            : isEn
-              ? 'Please enter the transfer date & time from your slip'
-              : 'กรุณาระบุวัน–เวลาที่โอนเงินตามสลิป'
+              ? 'Selected calendar date is invalid for that month'
+              : 'วันที่ที่เลือกไม่ถูกต้องตามปฏิทินของเดือนนั้น'
+            : dtSel.future
+              ? isEn
+                ? 'Transfer date & time cannot be in the future'
+                : 'วัน–เวลาที่โอนไม่สามารถเป็นเวลาในอนาคตได้'
+              : isEn
+                ? 'Please select day, month, year (B.E.), and transfer time from your slip'
+                : 'กรุณาระบุวัน เดือน ปี พ.ศ. และเวลาที่โอนเงินตามสลิปให้ครบถ้วน'
       }
     ];
 
@@ -1460,7 +1568,8 @@
 
     const { grandTotal } = getCartTotals();
     const transferAmount = Number(document.getElementById('transferAmountInput').value);
-    const transferDatetime = document.getElementById('transferDatetimeInput').value.trim();
+    const dtSel = getTransferDateTimeSelection();
+    const transferDatetime = dtSel.formatted;
     const transferRef = document.getElementById('transferRefInput').value.trim();
 
     if (transferAmount !== grandTotal) {
@@ -3235,8 +3344,11 @@
     });
 
     document.getElementById('slipFileInput').addEventListener('change', handleSlipFileChange);
-    ['transferAmountInput', 'transferDatetimeInput', 'transferRefInput'].forEach((id) => {
-      document.getElementById(id).addEventListener('input', resetSlipVerification);
+    ['transferAmountInput', 'transferRefInput'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', resetSlipVerification);
+    });
+    ['transferDayInput', 'transferMonthInput', 'transferYearBeInput', 'transferHourInput', 'transferMinuteInput'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('change', resetSlipVerification);
     });
 
     document.getElementById('runSlipCheckBtn').addEventListener('click', runBasicSlipVerification);

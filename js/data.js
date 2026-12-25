@@ -191,7 +191,6 @@ const PRODUCT_CATALOG = [
     descriptionTh: 'เสื้อช็อปสีกรมท่าแขนสั้น กระเป๋าอกปักตราสัญลักษณ์ (แบบด้านหน้า–ด้านหลัง) ไซส์ S–XL ราคา 380 บาท / 2XL–6XL ราคา 400 บาท',
     descriptionEn: 'Navy blue short-sleeve workshop shirt with chest pocket crest (front & back view). Sizes S–XL are 380 THB; 2XL–6XL are 400 THB.',
     variants: {
-      majors: ENGINEERING_MAJORS,
       sizes: ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL'],
       sizePricing: {
         S: 380,

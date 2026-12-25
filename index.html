@@ -19,7 +19,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Mali:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="css/styles.css" />
 </head>
@@ -436,9 +436,15 @@
                     <label for="transferAmountInput" class="form-label"><span data-i18n="lblTransferAmt">ยอดเงินที่โอนตามสลิป (บาท)</span> <span class="req">*</span></label>
                     <input type="number" id="transferAmountInput" class="form-control mono" placeholder="ระบุยอดโอนให้ตรงกับยอดสุทธิ" data-i18n-placeholder="phTransferAmt" step="1" min="1" required />
                   </div>
-                  <div class="form-group">
-                    <label for="transferDatetimeInput" class="form-label"><span data-i18n="lblTransferTime">วัน–เวลาที่โอนตามสลิป</span> <span class="req">*</span></label>
-                    <input type="datetime-local" id="transferDatetimeInput" class="form-control mono" required />
+                  <div class="form-group form-group-full">
+                    <label class="form-label"><span data-i18n="lblTransferTime">วัน / เดือน / ปี พ.ศ. และเวลาที่โอนตามสลิป</span> <span class="req">*</span></label>
+                    <div class="transfer-be-grid">
+                      <select id="transferDayInput" class="form-control" aria-label="วัน" required></select>
+                      <select id="transferMonthInput" class="form-control" aria-label="เดือน" required></select>
+                      <select id="transferYearBeInput" class="form-control" aria-label="ปี พ.ศ." required></select>
+                      <select id="transferHourInput" class="form-control" aria-label="ชั่วโมงที่โอน" required></select>
+                      <select id="transferMinuteInput" class="form-control" aria-label="นาทีที่โอน" required></select>
+                    </div>
                   </div>
                   <div class="form-group form-group-full">
                     <label for="transferRefInput" class="form-label"><span data-i18n="lblTransferRef">เลขที่อ้างอิงสลิป / 4 ตัวท้ายรหัสอ้างอิง</span> <span class="req">*</span></label>

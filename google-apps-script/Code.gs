@@ -34,6 +34,50 @@ const CATALOG_PRICE_TABLE = {
   'female-student-kit': { default: 130 }
 };
 
+// รายการสต็อกมาตรฐานทุกแบบทุกไซส์ (เสื้อทุกชนิดถึงไซส์ 6XL รวม 31 SKU)
+const OFFICIAL_INVENTORY_CATALOG = [
+  {
+    productId: 'eng-shop-shirt',
+    productName: 'เสื้อช็อปคณะวิศวกรรมศาสตร์',
+    sizes: ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL']
+  },
+  {
+    productId: 'eng-faculty-activity-shirt',
+    productName: 'เสื้อกิจกรรมคณะวิศวกรรมศาสตร์',
+    sizes: ['SS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL']
+  },
+  {
+    productId: 'uni-activity-shirt',
+    productName: 'เสื้อกิจกรรมมหาวิทยาลัย',
+    sizes: ['SS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL']
+  },
+  {
+    productId: 'male-student-kit',
+    productName: 'ชุดอุปกรณ์นักศึกษาชาย',
+    sizes: ['-']
+  },
+  {
+    productId: 'female-student-kit',
+    productName: 'ชุดอุปกรณ์นักศึกษาหญิง',
+    sizes: ['-']
+  }
+];
+
+function getOfficialInventoryCatalog() {
+  const list = [];
+  OFFICIAL_INVENTORY_CATALOG.forEach(function (prod) {
+    prod.sizes.forEach(function (size) {
+      list.push({
+        skuKey: prod.productId + '::' + size,
+        productId: prod.productId,
+        productName: prod.productName,
+        size: size
+      });
+    });
+  });
+  return list;
+}
+
 const SHEET_SCHEMA = {
   Orders: [
     'orderId',
@@ -518,9 +562,25 @@ function rebuildInventorySheet(ss, overrideItems) {
   });
 
   const catalogKeys = {};
+  // Seed official catalog first so sheet row order stays canonical through 6XL
+  getOfficialInventoryCatalog().forEach(function (item) {
+    catalogKeys[item.skuKey] = {
+      skuKey: item.skuKey,
+      productId: item.productId,
+      productName: item.productName,
+      size: item.size
+    };
+  });
+
   if (Array.isArray(overrideItems)) {
     overrideItems.forEach(function (it) {
-      catalogKeys[it.skuKey] = it;
+      if (!it || !it.skuKey) return;
+      catalogKeys[it.skuKey] = {
+        skuKey: it.skuKey,
+        productId: it.productId || (catalogKeys[it.skuKey] && catalogKeys[it.skuKey].productId) || '',
+        productName: it.productName || (catalogKeys[it.skuKey] && catalogKeys[it.skuKey].productName) || '',
+        size: it.size || (catalogKeys[it.skuKey] && catalogKeys[it.skuKey].size) || '-'
+      };
       existingStockMap[it.skuKey] = Math.max(0, Math.floor(Number(it.preparedStock || 0)));
     });
   } else if (invSheet.getLastRow() > 1) {
@@ -532,7 +592,7 @@ function rebuildInventorySheet(ss, overrideItems) {
     const iSize = h.indexOf('size');
     for (let r = 1; r < values.length; r++) {
       const k = String(values[r][iKey] || '').trim();
-      if (k) {
+      if (k && !catalogKeys[k]) {
         catalogKeys[k] = {
           skuKey: k,
           productId: String(values[r][iPid] || ''),
@@ -589,6 +649,32 @@ function rebuildInventorySheet(ss, overrideItems) {
   if (rows.length > 0) {
     invSheet.getRange(2, 1, rows.length, SHEET_SCHEMA.Inventory.length).setValues(rows);
   }
+}
+
+function ensureOfficialInventorySizes(ss) {
+  const existingMap = readInventoryMap(ss);
+  const officialList = getOfficialInventoryCatalog();
+  const missingAny = officialList.some(function (item) {
+    return existingMap[item.skuKey] === undefined;
+  });
+  if (missingAny) {
+    rebuildInventorySheet(ss, null);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * เรียกใช้ฟังก์ชันนี้ได้ทันทีจากหน้า Apps Script Editor (Run > syncInventorySizesTo6XL)
+ * เพื่ออัปเดตชีต Inventory ให้ครบทุกไซส์ถึง 6XL (31 SKU) โดยไม่ลบยอดสต๊อกที่ตั้งค่าไว้เดิม
+ */
+function syncInventorySizesTo6XL() {
+  const setup = setupSheetsIfNeeded();
+  rebuildInventorySheet(setup.ss, null);
+  SpreadsheetApp.flush();
+  const totalSkus = getOfficialInventoryCatalog().length;
+  Logger.log('Inventory sheet synchronized up to 6XL (' + totalSkus + ' official SKUs).');
+  return { ok: true, totalSkus: totalSkus };
 }
 
 function readActivityLogs(ss) {
@@ -720,6 +806,7 @@ function doGet(e) {
     }
 
     if (action === 'setup') {
+      ensureOfficialInventorySizes(ss);
       return jsonResponse({
         ok: true,
         createdSheets: setup.createdSheets,
@@ -732,6 +819,7 @@ function doGet(e) {
     }
 
     if (action === 'inventory') {
+      ensureOfficialInventorySizes(ss);
       return jsonResponse({ ok: true, stockMap: readInventoryMap(ss) });
     }
 
